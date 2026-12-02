@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day 1 — Advent 2026</title>
+  <script>
+    // Dev convenience: if this file is opened as a frozen copy (file:// or a data: snapshot),
+    // images and fonts can't load, so show a banner pointing to the live preview server.
+    // Has no effect on the deployed site.
+    if (location.protocol === "file:" || location.protocol === "data:") {
+      document.addEventListener("DOMContentLoaded", () => {
+        const live = "http://localhost:4173/advent-2026/day-01.html";
+        const bar = document.createElement("a");
+        bar.href = live; bar.target = "_top";
+        bar.textContent = "Frozen copy: images won't load here. Open the live preview → " + live;
+        bar.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:999;padding:12px 16px;background:#b3261e;color:#fff;font:600 14px system-ui,sans-serif;text-align:center;text-decoration:none";
+        document.body.prepend(bar);
+      });
+    }
+  </script>
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    @font-face {
+      font-family: "Tagada";
+      src: url("../assets/Tagada-Regular.woff2") format("woff2");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+
+    :root {
+      /* Set by script from the time of day */
+      --bg: #F2F0EC;
+      --ink: #413D38;
+      --font-accent: "Tagada", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+
+      /* Layout values copied from the portfolio homepage (index.html) */
+      --page-max: 1440px;
+      --gutter: 80px;
+      --media-h: clamp(300px, 34vw, 480px);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+    }
+
+    /* ---------- Mock of the homepage hero ---------- */
+    .page {
+      max-width: var(--page-max);
+      margin: 0 auto;
+      padding: 0 var(--gutter);
+    }
+    .hero { padding-top: 58px; }
+
+    /* Full ink colour (no opacity) so it keeps the same guaranteed contrast as the headline */
+    .greeting {
+      font-size: clamp(18px, 1.7vw, 24px);
+      line-height: 1.46;
+      font-weight: 500;
+      margin: 0 0 clamp(20px, 2.4vw, 36px);
+      display: flex; align-items: center; gap: 0.45em;
+    }
+
+    /* Greeting icons: ink-brush line drawings (built in JS), same colour as the text */
+    .greeting__icon { display: inline-flex; flex: none; }
+    .greeting__icon svg {
+      width: 1.8em; height: 1.8em; overflow: visible;
+      fill: currentColor;
+    }
+    .greeting__icon .ink { filter: url(#inkEdge); } /* slightly rough, bled edges */
+
+    /* The mask is the plain centre-line; animating it "draws" the brush strokes in */
+    .greeting__icon .ink-mask path {
+      fill: none; stroke: #fff; stroke-width: 4.5;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .greeting__icon.is-drawing .ink-mask path {
+      stroke-dasharray: 1;
+      animation: icon-draw 650ms cubic-bezier(.5, 0, .25, 1) both;
+    }
+    .greeting__icon.is-drawing .mask-dot { animation: icon-dot 300ms ease both; }
+    @keyframes icon-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes icon-dot { from { opacity: 0; } to { opacity: 1; } }
+
+    /* ---------- Idle micro-animations (start once the icon has drawn in) ---------- */
+    .greeting__icon .part { transform-box: fill-box; transform-origin: center; }
+    .is-idle .a-blink      { animation: blink 4.6s ease-in-out infinite; }
+    .is-idle .a-peck       { transform-origin: 70% 100%; animation: peck 1.3s ease-in-out infinite; }
+    .is-idle .a-z1         { animation: snooze 3.6s ease-in-out infinite; }
+    .is-idle .a-z2         { animation: snooze 3.6s ease-in-out .45s infinite; }
+    .is-idle .a-z3         { animation: snooze 3.6s ease-in-out .9s infinite; }
+    .is-idle .a-rays       { animation: spin 26s linear infinite; }
+    .is-idle .a-glow       { animation: breathe 3.2s ease-in-out infinite alternate; }
+    .is-idle .a-steam1     { animation: steam 2.4s ease-in-out infinite; }
+    .is-idle .a-steam2     { animation: steam 2.4s ease-in-out -0.8s infinite; }
+    .is-idle .a-steam3     { animation: steam 2.4s ease-in-out -1.6s infinite; }
+    .is-idle .a-chopsticks { transform-origin: 0% 100%; animation: chop 2.8s ease-in-out infinite; }
+    .is-idle .a-fly        { animation: fly 3.4s ease-in-out infinite alternate; }
+    .is-idle .a-drift      { animation: drift 5s ease-in-out infinite alternate; }
+    .is-idle .a-sink       { animation: sink 4s ease-in-out infinite alternate; }
+    .is-idle .a-ripple     { animation: ripple 3s ease-in-out infinite alternate; }
+    .is-idle .a-flicker    { animation: flicker 2.2s ease-in-out infinite alternate; }
+    .is-idle .a-rock       { animation: rock 5s ease-in-out infinite alternate; }
+    .is-idle .a-twinkle    { animation: twinkle 2.4s ease-in-out infinite alternate; }
+    .is-idle .a-twinkle2   { animation: twinkle 1.7s ease-in-out -0.9s infinite alternate; }
+    .is-idle .a-blip1      { animation: blip 1.4s ease-in-out infinite alternate; }
+    .is-idle .a-blip2      { animation: blip 1.9s ease-in-out -0.7s infinite alternate; }
+
+    @keyframes blink   { 0%, 88%, 100% { transform: scaleY(1); } 92% { transform: scaleY(.1); } 96% { transform: scaleY(1); } }
+    /* Steady pecking: dip, quick tap, back up, short rest */
+    @keyframes peck    { 0%, 55%, 100% { transform: rotate(0); } 22% { transform: rotate(11deg); } 30% { transform: rotate(9deg); } }
+    /* Each z fades in, floats up and away, then stays hidden until its next turn */
+    @keyframes snooze  { 0% { opacity: 0; transform: translate(-.6px, 1px); } 15% { opacity: 1; } 45% { opacity: 1; } 62%, 100% { opacity: 0; transform: translate(.8px, -1.8px); } }
+    @keyframes spin    { to { transform: rotate(360deg); } }
+    @keyframes breathe { from { transform: scale(1); } to { transform: scale(1.07); } }
+    @keyframes steam   { 0% { transform: translateY(.6px); opacity: 0; } 30% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-1.6px); opacity: 0; } }
+    @keyframes chop    { 0%, 50%, 100% { transform: rotate(0); } 60% { transform: rotate(-7deg); } 70% { transform: rotate(-1deg); } 80% { transform: rotate(-6deg); } 90% { transform: rotate(0); } }
+    @keyframes fly     { from { transform: translate(0, .6px) rotate(2deg); } to { transform: translate(.8px, -1.2px) rotate(-4deg); } }
+    @keyframes drift   { from { transform: translateX(-1px); } to { transform: translateX(1.2px); } }
+    @keyframes sink    { from { transform: translateY(-.3px); } to { transform: translateY(1px); } }
+    @keyframes ripple  { from { transform: translateX(-.8px); } to { transform: translateX(.8px); } }
+    @keyframes flicker { from { opacity: 1; } to { opacity: .45; } }
+    @keyframes rock    { from { transform: rotate(-7deg); } to { transform: rotate(5deg); } }
+    @keyframes twinkle { from { transform: scale(1) rotate(0); } to { transform: scale(.72) rotate(18deg); } }
+    @keyframes blip    { from { opacity: 1; } to { opacity: .15; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .greeting__icon.is-drawing .ink-mask path, .greeting__icon.is-drawing .mask-dot,
+      .greeting__icon.is-idle .part { animation: none; }
+    }
+
+    .headline {
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(45px, 7.7vw, 112px); /* 70% of the homepage hero size */
+      line-height: 1.0; letter-spacing: -0.05em;
+      margin: 0;
+    }
+
+    /* Same style as the homepage subtitle, at 70% size to match the headline */
+    .subhead {
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(27px, 3.6vw, 63px);
+      line-height: 1.04; letter-spacing: -0.02em;
+      margin: clamp(12px, 1.6vw, 24px) 0 0;
+      max-width: 18em;
+    }
+
+    /* Media row: aligned to the left gutter, bleeding off the right edge like the homepage */
+    .media {
+      margin-top: clamp(40px, 5vw, 72px);
+      margin-right: calc(-1 * var(--gutter));
+      display: flex; gap: 24px;
+      overflow: hidden;
+    }
+    .shot {
+      flex: 0 0 auto;
+      height: var(--media-h);
+      aspect-ratio: 1820 / 1268;
+      border-radius: 12px;
+      object-fit: cover;
+      display: block;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    @media (max-width: 900px) {
+      :root { --gutter: 28px; --media-h: clamp(260px, 62vw, 420px); }
+    }
+
+    /* ---------- Scrub controls ---------- */
+    .controls {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+      width: min(640px, calc(100% - 32px));
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px 10px 10px;
+      border-radius: 999px;
+      border: 1px solid color-mix(in oklab, var(--ink) 18%, transparent);
+      /* Plain bg (no ink tint) so the readout keeps the same contrast as the headline */
+      background: color-mix(in oklab, var(--bg) 85%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity .25s ease;
+    }
+    .controls.is-hidden { opacity: 0; pointer-events: none; }
+
+    .btn {
+      flex: none;
+      font-family: var(--font-body); font-size: 13px; font-weight: 600;
+      color: var(--bg); background: var(--ink);
+      border: 0; border-radius: 999px;
+      height: 36px; padding: 0 14px;
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn--icon { width: 36px; padding: 0; }
+    .btn--ghost {
+      background: transparent; color: var(--ink);
+      border: 1px solid color-mix(in oklab, var(--ink) 25%, transparent);
+    }
+    .btn:focus-visible, .scrub:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    .btn svg { width: 14px; height: 14px; fill: currentColor; }
+    .btn svg[hidden] { display: none; }
+
+    .scrub {
+      flex: 1; min-width: 0;
+      -webkit-appearance: none; appearance: none;
+      height: 36px; background: transparent; cursor: pointer; margin: 0;
+    }
+    .scrub::-webkit-slider-runnable-track {
+      height: 4px; border-radius: 99px;
+      background: color-mix(in oklab, var(--ink) 25%, transparent);
+    }
+    .scrub::-moz-range-track {
+      height: 4px; border-radius: 99px;
+      background: color-mix(in oklab, var(--ink) 25%, transparent);
+    }
+    .scrub::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 16px; height: 16px; border-radius: 50%; margin-top: -6px;
+      background: var(--ink); border: 0;
+    }
+    .scrub::-moz-range-thumb {
+      width: 16px; height: 16px; border-radius: 50%;
+      background: var(--ink); border: 0;
+    }
+
+    .readout {
+      flex: none; width: 64px; text-align: right;
+      font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+
+    @media (max-width: 480px) {
+      .readout { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero page">
+    <!-- Icon helpers: an ink-edge roughness filter, and a hidden path used to measure strokes -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <filter id="inkEdge" x="-10%" y="-10%" width="120%" height="120%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="4" />
+        <feDisplacementMap in="SourceGraphic" scale="0.55" />
+      </filter>
+      <path id="inkMeasure" d="M0 0" />
+    </svg>
+    <p class="greeting">
+      <span class="greeting__icon" id="greetingIcon" aria-hidden="true"></span>
+      <span id="greeting">Hello, daydreamer</span>
+    </p>
+    <h1 class="headline">I'm Nat</h1>
+    <p class="subhead">Product designer with 6+ years of experience designing end to end</p>
+
+    <div class="media">
+      <img class="shot" src="../assets/img/proj1-left.png" alt="Project creation agent screen from User Interviews" />
+      <img class="shot" src="../assets/img/proj1-right.png" alt="" aria-hidden="true" />
+    </div>
+  </header>
+
+  <div class="controls" id="controls" role="group" aria-label="Time of day controls">
+    <button class="btn btn--icon" id="play" type="button" aria-label="Play timelapse">
+      <svg id="icon-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>
+      <svg id="icon-pause" viewBox="0 0 16 16" aria-hidden="true" hidden><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>
+    </button>
+    <input class="scrub" id="scrub" type="range" min="0" max="1439" step="1" value="720" aria-label="Time of day" />
+    <span class="readout" id="readout">12:00 pm</span>
+    <button class="btn btn--ghost" id="now" type="button">Now</button>
+  </div>
+
+  <script>
+    /*
+     * Palette keyframes across the day. `at` is the hour (0–24).
+     * Colours blend between neighbouring keyframes in OKLab, so mid-points stay clean.
+     */
+    const KEYFRAMES = [
+      { at: 0,    label: "Midnight",    bg: "#0E1422", ink: "#7C7D8D" },
+      { at: 4.5,  label: "Before dawn", bg: "#25223D", ink: "#B0878F" },
+      { at: 6.5,  label: "Sunrise",     bg: "#EFD8C2", ink: "#6F5E2F" },
+      { at: 9,    label: "Morning",     bg: "#E5D29E", ink: "#864737" },
+      { at: 12,   label: "Midday",      bg: "#FFF9B8", ink: "#7D6F12" },
+      { at: 15.5, label: "Afternoon",   bg: "#F3DDB2", ink: "#5A3A1E" },
+      { at: 18,   label: "Golden hour", bg: "#7F3224", ink: "#EEBE87" },
+      { at: 19.5, label: "Dusk",        bg: "#191325", ink: "#AC766C" },
+      { at: 21.5, label: "Night",       bg: "#16182C", ink: "#938D9A" },
+      { at: 24,   label: "Midnight",    bg: "#0E1422", ink: "#7C7D8D" },
+    ];
+
+    const TIMELAPSE_SECONDS = 24; // one full day
+
+    // ---------- colour maths (sRGB <-> OKLab) ----------
+    const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const toGam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+
+    function rgbToOklab([r, g, b]) {
+      r = toLin(r); g = toLin(g); b = toLin(b);
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      return [
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+      ];
+    }
+    function oklabToHex([L, a, b]) {
+      const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+      const rgb = [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+      ];
+      return "#" + rgb.map((c) => Math.round(Math.min(1, Math.max(0, toGam(c))) * 255).toString(16).padStart(2, "0")).join("");
+    }
+
+    const FRAMES = KEYFRAMES.map((k) => ({ ...k, bgLab: rgbToOklab(hexToRgb(k.bg)), inkLab: rgbToOklab(hexToRgb(k.ink)) }));
+    const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const ease = (t) => t * t * (3 - 2 * t); // smoothstep, softens the handoff at each keyframe
+
+    // ---------- contrast guard ----------
+    // Where the background goes dark→light while the text goes light→dark (dawn, dusk),
+    // the two pass through the same shade and the text vanishes. This keeps the text's
+    // tint but pushes it toward white or black just far enough to stay readable.
+    const MIN_CONTRAST = 4.6; // WCAG AA for small text is 4.5; a little headroom for rounding
+    const WHITE_LAB = [1, 0, 0], BLACK_LAB = [0, 0, 0];
+
+    const luminance = (hex) => {
+      const [r, g, b] = hexToRgb(hex).map(toLin);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrastRatio = (a, b) => {
+      const la = luminance(a), lb = luminance(b);
+      return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+
+    function pushToward(bgHex, inkLab, targetLab) {
+      // Smallest blend toward white/black that clears MIN_CONTRAST (binary search)
+      if (contrastRatio(bgHex, oklabToHex(targetLab)) < MIN_CONTRAST) return null;
+      let lo = 0, hi = 1;
+      for (let n = 0; n < 18; n++) {
+        const mid = (lo + hi) / 2;
+        if (contrastRatio(bgHex, oklabToHex(lerp(inkLab, targetLab, mid))) >= MIN_CONTRAST) hi = mid;
+        else lo = mid;
+      }
+      return oklabToHex(lerp(inkLab, targetLab, hi));
+    }
+
+    function readableInk(bgHex, inkLab) {
+      const inkHex = oklabToHex(inkLab);
+      if (contrastRatio(bgHex, inkHex) >= MIN_CONTRAST) return inkHex;
+      // Go the way the text already leans (lighter or darker than the background), else flip
+      const lighter = luminance(inkHex) >= luminance(bgHex);
+      const [first, second] = lighter ? [WHITE_LAB, BLACK_LAB] : [BLACK_LAB, WHITE_LAB];
+      return pushToward(bgHex, inkLab, first) || pushToward(bgHex, inkLab, second) ||
+        (contrastRatio(bgHex, "#ffffff") > contrastRatio(bgHex, "#000000") ? "#ffffff" : "#000000");
+    }
+
+    function colorsAt(hour) {
+      let i = 0;
+      while (i < FRAMES.length - 2 && hour >= FRAMES[i + 1].at) i++;
+      const a = FRAMES[i], b = FRAMES[i + 1];
+      const t = ease((hour - a.at) / (b.at - a.at));
+      const bg = oklabToHex(lerp(a.bgLab, b.bgLab, t));
+      return {
+        bg,
+        ink: readableInk(bg, lerp(a.inkLab, b.inkLab, t)),
+        label: t < 0.5 ? a.label : b.label,
+      };
+    }
+
+    // ---------- UI ----------
+    const $ = (id) => document.getElementById(id);
+    const root = document.documentElement;
+    const themeMeta = document.createElement("meta");
+    themeMeta.name = "theme-color";
+    document.head.appendChild(themeMeta);
+
+    function fmt(minutes) {
+      const h24 = Math.floor(minutes / 60) % 24, m = Math.floor(minutes % 60);
+      const h12 = h24 % 12 || 12;
+      return { short: `${h12}:${String(m).padStart(2, "0")}`, suffix: h24 < 12 ? "am" : "pm" };
+    }
+
+    // Line icons, drawn on a 32×32 grid as centre-lines (the brush below inks them).
+    // `.dot` circles are filled. `data-anim` puts a part in a group that gets a small idle animation;
+    // parts sharing a name move together. `data-w` scales a line's weight.
+    const ICONS = {
+      owl: `
+        <path d="M9.2 27C7.4 21.5 7.3 14 9.8 9.6c2.4-3.6 10-3.7 12.4 0 2.6 4.4 2.5 11.9.6 17.4"/>
+        <path d="M9.8 9.6 9 5.4l4 2.3M22.2 9.6l.9-4.2-4.1 2.3"/>
+        <path data-anim="blink" d="M15.4 13.1a2.5 2.6 0 1 1-5 .1 2.5 2.6 0 1 1 5-.1zM21.6 13.2a2.5 2.6 0 1 1-5 0 2.5 2.6 0 1 1 5 0z"/>
+        <circle data-anim="blink" class="dot" cx="13" cy="13.3" r=".75"/><circle data-anim="blink" class="dot" cx="19.1" cy="13.3" r=".75"/>
+        <path d="M15 15.8l1 1.9 1.1-1.9"/>
+        <path d="M12.6 21.2c.9 1 2.2 1 3.1-.1M16.4 21.1c.9 1.1 2.2 1.1 3.1 0M14.4 24.2c.9 1 2.3 1 3.2-.1"/>
+        <path d="M3.8 28.4c6.2-.9 18.2.4 24.6-.7"/>
+        <path data-anim="z1" data-w=".7" d="M24.6 6.6h2.2l-2.3 2.4h2.4"/>
+        <path data-anim="z2" data-w=".75" d="M28 2.4h2.8l-2.9 3h3"/>
+        <path data-anim="z3" data-w=".8" d="M31.8-2.2h3.4l-3.5 3.6h3.6"/>`,
+      bird: `
+        <path data-anim="peck" d="M7 19.2c1.2-5.4 6-8 10-6.6.9-3 4.6-3.9 6.4-1.3l3 .6-2.7 1.5c-.1 4.7-3.8 8.6-9.7 8.6-3 0-5.6-1-7-2.8z"/>
+        <path data-anim="peck" d="M7 19.2 3.4 17.4l3 3.2"/>
+        <path data-anim="peck" d="M11 16.6c2.6-1.2 5.6-.2 6.6 2.4"/>
+        <circle data-anim="peck" class="dot" cx="21.7" cy="11.9" r=".7"/>
+        <path d="M13.8 22.1l-.5 3M17.1 21.8v3.2"/>
+        <path d="M4.8 25.6c7.1-1 15.4.3 23.4-.8"/>
+        <path d="M23.2 25.1c1.2-2.5 3.6-3.1 4.6-2.2-.7 1.6-2.6 2.4-4.6 2.2z"/>`,
+      sun: `
+        <path data-anim="glow" d="M16 10.3c3.3-.1 5.7 2.5 5.6 5.8-.1 3.2-2.6 5.6-5.7 5.5-3.2-.1-5.6-2.6-5.5-5.7.1-3.1 2.5-5.5 5.6-5.6z"/>
+        <path data-anim="rays" d="M16 3.6c-.9 1.2.8 2.1 0 3.4M16 25c.9 1.2-.8 2.1 0 3.4M3.6 16c1.2.9 2.1-.8 3.4 0M25 16c1.2-.9 2.1.8 3.4 0"/>
+        <path data-anim="rays" d="M7.2 7.2c.2 1.5 2 1.2 2.3 2.4M22.5 22.4c.2 1.5 2 1.2 2.3 2.4M24.8 7.2c-1.5.2-1.2 2-2.4 2.3M9.6 22.4c-1.5.2-1.2 2-2.4 2.4"/>`,
+      coffee: `
+        <path d="M7.6 14.1h16M8.1 14.2l1.2 9.9c.2 1.5 1.3 2.4 2.9 2.4h6.6c1.6 0 2.7-.9 2.9-2.4l1.2-9.9"/>
+        <path d="M22.6 16.6c3.1-.6 4.2 1.4 3.4 3.2-.7 1.5-2.4 1.8-4 1.4"/>
+        <path data-anim="steam1" d="M12.6 11.2c-1-1.6 1-2.5 0-4.4"/>
+        <path data-anim="steam2" d="M16 11.2c-1.1-2 1-3 0-5.8"/>
+        <path data-anim="steam3" d="M19.4 11.2c-1-1.6 1-2.5 0-4.4"/>
+        <path d="M5.8 28.6c6.3.8 14.2.8 20.4-.1"/>`,
+      bowl: `
+        <path d="M5 16.1h22M5.6 16.2c.5 5.9 4.4 9.9 10.4 9.9s9.9-4 10.4-9.9"/>
+        <path d="M12.6 26.1l.4 2h6l.4-2"/>
+        <path d="M8.4 16c.9-2.4 3.4-2.8 4.6-1.1 1-2.3 4-2.5 5.1-.1 1.2-2 4-1.7 5 1.2"/>
+        <path data-anim="chopsticks" d="M17.8 13.4 27.4 4.6M19.9 14 28.6 6.9"/>`,
+      // Daydreamer: a paper plane drifting off on a loop-de-loop, past a little cloud
+      plane: `
+        <path data-anim="fly" d="M15.6 10.4 28.2 4.6 23.2 16.4 20.4 12.4z"/>
+        <path data-anim="fly" d="M28.2 4.6 20.4 12.4l-.5 3.2 1.9-1.7"/>
+        <path data-w=".65" d="M14.2 11.5C10.4 13 6.2 13.5 6.4 17.3c.2 3.4 5 3.2 4.8 0-.2-2.8-5.2-1.8-6.6 5"/>
+        <path data-anim="drift" data-w=".8" d="M18 27.2c-2 0-2.5-2.5-.8-3.2 0-2 2.5-3 3.9-1.6.9-2 4-1.7 4.4.6 1.9-.1 2.8 2.5 1.1 3.6-.3.4-.7.6-1.2.6z"/>`,
+      sunset: `
+        <path data-anim="sink" d="M9 21c0-4.2 3.2-7.2 7-7.2s7 3 7 7.2"/>
+        <path d="M3.5 21.1c6.6-.7 18.4.6 25-.1"/>
+        <path data-anim="ripple" d="M10 24.6c1.3-.3 2.7.2 4-.1M17.4 24.5c1.6.2 3.1-.2 4.6.1M12.6 27.6c2.3.2 4.6-.2 6.9 0"/>
+        <path data-anim="flicker" d="M16 8.6v2.4M8.6 12.4l1.6 1.6M23.4 12.4 21.8 14M5 16.8l2.2.6M27 16.8l-2.2.6"/>`,
+      moon: `
+        <path data-anim="rock" d="M19 4.5c-5.6 1.3-8 7.7-4.4 11.8 2.5 2.8 7 2.8 9.9-.3-4.2.6-7.6-2.6-7.3-6.6.1-2 .8-3.6 1.8-4.9z"/>
+        <path d="M3 26.4c4.6-4 9-3.5 13-1 3.6-2.4 8-3.2 13 .6"/>
+        <path d="M9.6 29.4c1.8-1 4-1.1 6.4-2.8"/>
+        <path data-anim="twinkle" d="M7 7.4v3.2M5.4 9h3.2"/>`,
+      stars: `
+        <path data-anim="twinkle" d="M14 6c.6 5 2 6.6 7 7.2-5 .6-6.4 2.2-7 7.2-.6-5-2-6.6-7-7.2 5-.6 6.4-2.2 7-7.2z"/>
+        <path data-anim="twinkle2" d="M23.5 18.5c.3 2.5 1 3.2 3.5 3.5-2.5.3-3.2 1-3.5 3.5-.3-2.5-1-3.2-3.5-3.5 2.5-.3 3.2-1 3.5-3.5z"/>
+        <circle data-anim="blip1" class="dot" cx="24.2" cy="7.2" r=".85"/>
+        <circle data-anim="blip2" class="dot" cx="7.6" cy="24.4" r=".85"/>`,
+    };
+
+    // Greeting by time of day. Each starts at `from` (hour, 0–24) and runs until the next one.
+    const GREETINGS = [
+      { from: 0,    text: "Hello, night owl",          icon: "owl" },
+      { from: 4,    text: "Hello, early bird",         icon: "bird" },
+      { from: 6,    text: "Hello, sunshine",           icon: "sun" },
+      { from: 9,    text: "Hello, go-getter",          icon: "coffee" },
+      { from: 12,   text: "Hello, lunch-breaker",      icon: "bowl" },
+      { from: 14,   text: "Hello, daydreamer",         icon: "plane" },
+      { from: 17,   text: "Hello, golden-hour chaser", icon: "sunset" },
+      { from: 19,   text: "Hello, twilight wanderer",  icon: "moon" },
+      { from: 21,   text: "Hello, stargazer",          icon: "stars" },
+    ];
+    function greetingFor(hour) {
+      let g = GREETINGS[0];
+      for (const x of GREETINGS) if (hour >= x.from) g = x;
+      return g;
+    }
+
+    // ---------- ink brush ----------
+    // Turns each centre-line in ICONS into a filled, variable-width stroke:
+    // tapered ends, a calligraphy-style nib (thick/thin by direction), pen pressure
+    // that swells and eases, and a slight wander off the line. Seeded per icon so
+    // each one looks the same every time it's drawn. `data-w` on a path scales its weight.
+    const BRUSH = {
+      width: 1.75,    // average stroke width (in the 32-unit icon grid)
+      nib: 0.6,       // 0 = even line, 1 = strong thick/thin by direction
+      nibAngle: 0.7,  // pen angle in radians (where the thickest stroke falls)
+      pressure: 0.3,  // how much the width swells and eases along a line
+      taper: 0.18,    // width at the very tip of an open line (fraction of full)
+      wander: 0.38,   // how far the line drifts off its path
+    };
+
+    function mulberry32(a) {
+      return () => {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const hashStr = (s) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261);
+
+    const measure = document.getElementById("inkMeasure");
+    const TAU = Math.PI * 2;
+
+    function brushStroke(d, rand, weight) {
+      measure.setAttribute("d", d);
+      const len = measure.getTotalLength();
+      const closed = /z\s*$/i.test(d);
+      const n = Math.max(8, Math.ceil(len / 0.25));
+      // Wave frequencies (per unit length). Closed shapes use whole cycles so the seam meets.
+      const freq = (f) => (closed ? (TAU * Math.max(1, Math.round((len * f) / TAU))) / len : f);
+      const w1 = freq(0.22 + rand() * 0.18), w2 = freq(0.6 + rand() * 0.4), wp = freq(0.35 + rand() * 0.25);
+      const p1 = rand() * TAU, p2 = rand() * TAU, pp = rand() * TAU;
+
+      const pts = [];
+      for (let i = 0; i <= n; i++) {
+        const p = measure.getPointAtLength((i / n) * len);
+        pts.push([p.x, p.y]);
+      }
+      const left = [], right = [];
+      for (let i = 0; i <= n; i++) {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)];
+        let tx = b[0] - a[0], ty = b[1] - a[1];
+        const m = Math.hypot(tx, ty) || 1; tx /= m; ty /= m;
+        const nx = -ty, ny = tx;
+        const s = (i / n) * len, t = i / n;
+        const drift = BRUSH.wander * (0.65 * Math.sin(s * w1 + p1) + 0.35 * Math.sin(s * w2 + p2));
+        const nib = 1 - BRUSH.nib + BRUSH.nib * Math.abs(Math.sin(Math.atan2(ty, tx) - BRUSH.nibAngle));
+        const press = 1 + BRUSH.pressure * Math.sin(s * wp + pp);
+        const taper = closed ? 1 : BRUSH.taper + (1 - BRUSH.taper) * Math.pow(Math.sin(Math.PI * t), 0.45);
+        const half = (BRUSH.width * weight * nib * press * taper) / 2;
+        const cx = pts[i][0] + nx * drift, cy = pts[i][1] + ny * drift;
+        left.push([cx + nx * half, cy + ny * half]);
+        right.push([cx - nx * half, cy - ny * half]);
+      }
+      // One ribbon (out along one edge, back along the other), filled non-zero, so sharp
+      // corners where the edges cross get filled in instead of cut out
+      const f = (p) => p[0].toFixed(2) + " " + p[1].toFixed(2);
+      return `<path d="M${left.map(f).join("L")}L${right.reverse().map(f).join("L")}Z"/>`;
+    }
+
+    const iconCache = {};
+    let maskSeq = 0;
+    function buildIcon(name) {
+      if (!iconCache[name]) {
+        const rand = mulberry32(hashStr(name));
+        const tmp = document.createElementNS("http://www.w3.org/2000/svg", "g");
+        tmp.innerHTML = ICONS[name];
+        // Parts are grouped by data-anim so pieces that move together share one group
+        const parts = new Map(), lines = [], dots = [];
+        const partFor = (el) => {
+          const key = el.getAttribute("data-anim") || "still";
+          if (!parts.has(key)) parts.set(key, []);
+          return parts.get(key);
+        };
+        for (const el of tmp.children) {
+          if (el.classList.contains("dot")) {
+            const [cx, cy, r] = ["cx", "cy", "r"].map((a) => el.getAttribute(a));
+            partFor(el).push(`<circle cx="${cx}" cy="${cy}" r="${r}"/>`);
+            dots.push({ cx, cy, r: +r + 0.6 });
+            continue;
+          }
+          const weight = +(el.getAttribute("data-w") || 1);
+          for (const sub of el.getAttribute("d").split(/(?=M)/)) {
+            if (!sub.trim()) continue;
+            partFor(el).push(brushStroke(sub.trim(), rand, weight));
+            lines.push(sub.trim());
+          }
+        }
+        const groups = [...parts].map(([key, items]) => `<g class="part a-${key}">${items.join("")}</g>`).join("");
+        iconCache[name] = { groups, lines, dots };
+      }
+      const icon = iconCache[name];
+      const id = "inkMask" + ++maskSeq;
+      const maskLines = icon.lines
+        .map((d, i) => `<path pathLength="1" style="animation-delay:${i * 70}ms" d="${d}"/>`)
+        .join("");
+      const dotDelay = icon.lines.length * 70 + 300;
+      const maskDots = icon.dots
+        .map((d) => `<circle class="mask-dot" fill="#fff" cx="${d.cx}" cy="${d.cy}" r="${d.r}" style="animation-delay:${dotDelay}ms"/>`)
+        .join("");
+      return {
+        drawMs: dotDelay + 400,
+        html: `<svg viewBox="0 0 32 32">
+          <mask id="${id}" maskUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40"><g class="ink-mask">${maskLines}${maskDots}</g></mask>
+          <g class="ink" mask="url(#${id})">${icon.groups}</g>
+        </svg>`,
+      };
+    }
+
+    let shownGreeting = null;
+    function showGreeting(g) {
+      if (g === shownGreeting) return;
+      shownGreeting = g;
+      $("greeting").textContent = g.text;
+      const holder = $("greetingIcon");
+      const icon = buildIcon(g.icon);
+      holder.innerHTML = icon.html;
+      holder.classList.remove("is-drawing", "is-idle");
+      void holder.offsetWidth; // restart the draw-in animation
+      holder.classList.add("is-drawing");
+      // Once drawn, drop the reveal mask so parts can move freely, then start the idle loop
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        holder.querySelector(".ink")?.removeAttribute("mask");
+        holder.classList.add("is-idle");
+      }, icon.drawMs);
+    }
+    let idleTimer = 0;
+
+    let minutes = 720;
+    function render(mins) {
+      minutes = ((mins % 1440) + 1440) % 1440;
+      const c = colorsAt(minutes / 60);
+      root.style.setProperty("--bg", c.bg);
+      root.style.setProperty("--ink", c.ink);
+      themeMeta.content = c.bg;
+      const t = fmt(minutes);
+      showGreeting(greetingFor(minutes / 60));
+      $("readout").textContent = `${t.short} ${t.suffix}`;
+      $("scrub").value = Math.floor(minutes);
+      $("scrub").setAttribute("aria-valuetext", `${t.short} ${t.suffix}, ${c.label}`);
+    }
+
+    // Modes: "live" follows the clock, "manual" holds the scrubbed time, "playing" runs the timelapse.
+    let mode = "live";
+    let raf = 0, last = 0;
+
+    const nowMinutes = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60; };
+
+    function setPlaying(on) {
+      $("icon-play").toggleAttribute("hidden", on);
+      $("icon-pause").toggleAttribute("hidden", !on);
+      $("play").setAttribute("aria-label", on ? "Pause timelapse" : "Play timelapse");
+      cancelAnimationFrame(raf);
+      if (on) {
+        mode = "playing";
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      } else if (mode === "playing") {
+        mode = "manual";
+      }
+    }
+    function tick(t) {
+      const dt = (t - last) / 1000; last = t;
+      render(minutes + (dt / TIMELAPSE_SECONDS) * 1440);
+      raf = requestAnimationFrame(tick);
+    }
+
+    $("play").addEventListener("click", () => setPlaying(mode !== "playing"));
+    $("scrub").addEventListener("input", (e) => { setPlaying(false); mode = "manual"; render(+e.target.value); });
+    $("now").addEventListener("click", () => { setPlaying(false); mode = "live"; render(nowMinutes()); });
+
+    // Keyboard: space = play/pause, H = hide/show controls (for a clean recording)
+    document.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "BUTTON" || e.target.tagName === "INPUT") {
+        if (e.key.toLowerCase() !== "h") return;
+      }
+      if (e.code === "Space") { e.preventDefault(); setPlaying(mode !== "playing"); }
+      if (e.key.toLowerCase() === "h") $("controls").classList.toggle("is-hidden");
+    });
+
+    // Live clock: refresh every 15s while following real time
+    setInterval(() => { if (mode === "live") render(nowMinutes()); }, 15000);
+    render(nowMinutes());
+  </script>
+
+</body>
+</html>

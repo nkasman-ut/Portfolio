@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Advent 2026 — Nathalia Kasman</title>
+  <!-- Favicons -->
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png" />
+  <link rel="manifest" href="/assets/favicon/site.webmanifest" />
+  <meta name="description" content="Advent 2026: a small design and code experiment every day of December." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    @font-face {
+      font-family: "Tagada";
+      src: url("/assets/Tagada-Regular.woff2") format("woff2");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+
+    :root {
+      --bg: #F2F0EC;
+      --panel: #FFFFFF;
+      --ink: #413D38;
+      --ink-body: #423D38;
+      --muted: #6b665f;
+      --divider: #E2DFDA;
+      --divider-strong: #D5D1CB;
+      --accent: #9E3B2E;
+      --font-accent: "Tagada", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink-body);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 96px;
+    }
+
+    .back {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 14px; font-weight: 500; color: var(--muted);
+      text-decoration: none;
+    }
+    .back:hover { color: var(--ink); }
+
+    header { margin: 56px 0 48px; }
+    .eyebrow {
+      font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--accent); font-weight: 600; margin: 0 0 12px;
+    }
+    h1 {
+      font-family: var(--font-accent); font-weight: 400; color: var(--ink);
+      letter-spacing: -0.05em; line-height: 1; margin: 0;
+      font-size: clamp(56px, 10vw, 128px);
+    }
+    .intro {
+      font-size: clamp(17px, 1.8vw, 20px); line-height: 1.5;
+      max-width: 560px; margin: 24px 0 0;
+    }
+
+    /* ---------- Calendar grid ---------- */
+    .grid {
+      list-style: none; margin: 0; padding: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+      gap: 12px;
+    }
+
+    .day {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 16px;
+      border: 1px solid var(--divider);
+      background: var(--panel);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 14px 16px 16px;
+      text-decoration: none; color: inherit;
+      overflow: hidden;
+    }
+    .day__num {
+      font-family: var(--font-accent); font-weight: 400; color: var(--ink);
+      font-size: 44px; line-height: 1; letter-spacing: -0.04em;
+    }
+    .day__title {
+      font-size: 14px; font-weight: 600; color: var(--ink); line-height: 1.3; margin: 0;
+    }
+    .day__meta {
+      font-size: 12px; color: var(--muted); margin: 4px 0 0; line-height: 1.35;
+    }
+
+    /* Has an experiment */
+    a.day {
+      transition: transform .18s cubic-bezier(.2,.8,.2,1), border-color .18s ease, box-shadow .18s ease;
+    }
+    a.day:hover {
+      border-color: var(--ink);
+      box-shadow: 0 8px 24px -12px rgba(40, 34, 30, 0.35);
+      transform: translateY(-2px);
+    }
+    a.day:active { transform: translateY(0); }
+    a.day:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    a.day .day__arrow {
+      position: absolute; top: 16px; right: 16px;
+      font-size: 16px; color: var(--muted);
+      transition: transform .18s ease, color .18s ease;
+    }
+    a.day:hover .day__arrow { color: var(--ink); transform: translate(2px, -2px); }
+
+    /* Today */
+    .day.is-today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .day.is-today .day__num { color: var(--accent); }
+
+    /* Not yet unlocked */
+    .day.is-locked {
+      background: transparent;
+      border-style: dashed;
+      border-color: var(--divider-strong);
+    }
+    .day.is-locked .day__num { color: var(--divider-strong); }
+    .day.is-locked .day__meta { color: #9a948c; }
+
+    /* Unlocked, but nothing published yet */
+    .day.is-empty { background: rgba(255,255,255,0.5); }
+    .day.is-empty .day__num { color: var(--muted); }
+
+    /* Today wins over the empty/locked styles above */
+    .day.is-today .day__num { color: var(--accent); }
+
+    footer {
+      margin-top: 56px; font-size: 14px; color: var(--muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      a.day, a.day .day__arrow { transition: none; }
+      a.day:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="back" href="/index.html">← Back to portfolio</a>
+
+    <header>
+      <p class="eyebrow">December 1–24</p>
+      <h1>Advent 2026</h1>
+      <p class="intro">A small experiment every day of December, in motion, interaction and whatever else catches my eye. A new door opens each day.</p>
+    </header>
+
+    <main>
+      <ol class="grid" id="calendar" aria-label="Advent calendar days"></ol>
+    </main>
+
+    <footer>
+      <p id="progress"></p>
+    </footer>
+  </div>
+
+  <script>
+    /*
+     * Add an experiment by filling in its day below.
+     *   title: short name shown on the tile
+     *   href:  link to the experiment (e.g. "/advent-2026/day-01" or "/advent-2026/day-01.html")
+     *   note:  optional one-liner under the title
+     */
+    const EXPERIMENTS = {
+      1: { title: "Day 1", href: "/advent-2026/day-01.html" },
+    };
+
+    const YEAR = 2026;
+    const DAYS = 24;
+
+    const now = new Date();
+    const todayKey = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+    const keyFor = (d) => YEAR * 10000 + 12 * 100 + d;
+
+    const list = document.getElementById("calendar");
+    let published = 0;
+
+    for (let d = 1; d <= DAYS; d++) {
+      const exp = EXPERIMENTS[d];
+      const key = keyFor(d);
+      const isToday = key === todayKey;
+      const isUnlocked = key <= todayKey;
+
+      const li = document.createElement("li");
+      let tile;
+
+      if (exp && isUnlocked) {
+        published++;
+        tile = document.createElement("a");
+        tile.href = exp.href;
+        tile.className = "day";
+        tile.innerHTML = `
+          <span class="day__arrow" aria-hidden="true">↗</span>
+          <span class="day__num">${d}</span>
+          <span>
+            <p class="day__title"></p>
+            ${exp.note ? '<p class="day__meta"></p>' : ""}
+          </span>`;
+        tile.querySelector(".day__title").textContent = exp.title;
+        if (exp.note) tile.querySelector(".day__meta").textContent = exp.note;
+        tile.setAttribute("aria-label", `December ${d}: ${exp.title}`);
+      } else {
+        tile = document.createElement("div");
+        tile.className = "day " + (isUnlocked ? "is-empty" : "is-locked");
+        const label = isUnlocked ? (isToday ? "In the works" : "Coming soon") : `Opens Dec ${d}`;
+        tile.innerHTML = `
+          <span class="day__num">${d}</span>
+          <p class="day__meta">${label}</p>`;
+        tile.setAttribute("aria-label", `December ${d}: ${label}`);
+      }
+
+      if (isToday) {
+        tile.classList.add("is-today");
+        tile.setAttribute("aria-current", "date");
+      }
+
+      li.appendChild(tile);
+      list.appendChild(li);
+    }
+
+    document.getElementById("progress").textContent =
+      `${published} of ${DAYS} experiments published`;
+  </script>
+</body>
+</html>
