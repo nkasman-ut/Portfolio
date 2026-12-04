@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day 2 — Advent 2026</title>
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    @font-face {
+      font-family: "Tagada";
+      src: url("../assets/Tagada-Regular.woff2") format("woff2");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+
+    :root {
+      /* Set by script from the brightness */
+      --bg: #F2F0EC;
+      --ink: #413D38;
+      --font-accent: "Tagada", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      display: flex; flex-direction: column;
+    }
+
+    .top {
+      padding: 32px 40px 0;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 14px; font-weight: 500;
+    }
+    .top a { color: inherit; text-decoration: none; opacity: .75; }
+    .top a:hover { opacity: 1; }
+    .top a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    .stage {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 80px;
+      padding: 24px 24px 56px;
+    }
+
+    /* ---------- Readout (under the window) ---------- */
+    .readout { text-align: center; }
+    .readout__value {
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(36px, 4.5vw, 60px); line-height: .9; letter-spacing: -0.05em;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .readout__value small { font-size: .42em; letter-spacing: -0.02em; margin-left: .05em; }
+
+    /* ---------- The control: an airplane window ----------
+       Two layers: the cabin-wall bezel (a thick, softly lit surround) and the
+       pane inside it. Both use elliptical corner radii (horizontal / vertical)
+       so the short flat sides and deep rounded ends read as a plane window. */
+    .window {
+      --pane-w: min(240px, 60vw);
+      padding: calc(var(--pane-w) * .075);
+      border-radius: 50% / 38%;
+      /* Tinted from --ink, so the frame fades out with the text at 0% */
+      background:
+        linear-gradient(160deg,
+          color-mix(in oklab, var(--bg) 96%, var(--ink)) 0%,
+          color-mix(in oklab, var(--bg) 88%, var(--ink)) 100%);
+      box-shadow:
+        0 0 0 1px color-mix(in oklab, var(--ink) 10%, transparent),
+        0 30px 60px -30px rgba(10, 12, 30, .5);
+    }
+    .sky {
+      position: relative;
+      width: var(--pane-w);
+      aspect-ratio: 260 / 360;
+      border-radius: 50% / 36%;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* The pane sits recessed in the wall: an inner shadow around its edge */
+    .sky::after {
+      content: ""; position: absolute; inset: 0;
+      border-radius: inherit; pointer-events: none;
+      box-shadow:
+        inset 0 0 0 1px rgba(0, 0, 0, .18),
+        inset 0 6px 14px -4px rgba(0, 0, 0, .35);
+    }
+    .sky.is-dragging { cursor: grabbing; }
+    .sky svg { display: block; width: 100%; height: 100%; }
+
+    @media (max-width: 720px) {
+      .top { padding: 24px 24px 0; }
+      .stage { gap: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="top">
+    <a href="/advent-2026">← Advent 2026</a>
+    <span>Day 2</span>
+  </nav>
+
+  <main class="stage">
+    <div class="window">
+    <div class="sky" id="sky" role="slider"
+         aria-label="Brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
+      <svg viewBox="0 0 260 360" aria-hidden="true">
+        <defs>
+          <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop id="skyTop" offset="0" />
+            <stop id="skyBottom" offset="1" />
+          </linearGradient>
+          <radialGradient id="sunGlowGrad">
+            <stop id="sunGlowStop" offset="0" stop-opacity=".75" />
+            <stop id="sunGlowStop2" offset="1" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="moonGlowGrad">
+            <stop offset="0" stop-color="#E9E6FF" stop-opacity=".14" />
+            <stop offset="1" stop-color="#E9E6FF" stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="dawnGrad" cx=".5" cy="1" r=".9">
+            <stop id="dawnStop" offset="0" stop-opacity=".9" />
+            <stop id="dawnStop2" offset="1" stop-opacity="0" />
+          </radialGradient>
+          <!-- Softens the sun's edge so it melts into its glow -->
+          <filter id="sunSoft" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+          <mask id="crescent" maskContentUnits="userSpaceOnUse">
+            <circle r="17" fill="#fff" />
+            <circle cx="-8" cy="-6" r="15" fill="#000" />
+          </mask>
+        </defs>
+
+        <!-- Just sky: the sun and moon rise from and sink below the window's bottom edge -->
+        <rect width="260" height="360" fill="url(#skyGrad)" />
+        <ellipse id="dawn" cx="130" cy="360" rx="200" ry="150" fill="url(#dawnGrad)" />
+        <g id="stars"></g>
+        <g id="moon">
+          <circle r="48" fill="url(#moonGlowGrad)" id="moonGlow" />
+          <circle r="17" fill="#817B68" mask="url(#crescent)" />
+        </g>
+        <g id="sun">
+          <circle id="sunGlow" r="80" fill="url(#sunGlowGrad)" />
+          <circle id="sunDisc" r="22" filter="url(#sunSoft)" />
+        </g>
+      </svg>
+    </div>
+    </div>
+
+    <div class="readout">
+      <p class="readout__value"><span id="pct">70</span><small>%</small></p>
+    </div>
+  </main>
+
+  <script>
+    // ---------- colour maths (sRGB <-> OKLab), same as day 1 ----------
+    const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+    const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const toGam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+    function rgbToOklab([r, g, b]) {
+      r = toLin(r); g = toLin(g); b = toLin(b);
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      return [
+        0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s,
+      ];
+    }
+    function oklabToHex([L, a, b]) {
+      const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const s = (L - 0.0894841775 * a - 1.2914855480 * b) ** 3;
+      const rgb = [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+      ];
+      return "#" + rgb.map((c) => Math.round(Math.min(1, Math.max(0, toGam(c))) * 255).toString(16).padStart(2, "0")).join("");
+    }
+    const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+    const clamp01 = (x) => Math.min(1, Math.max(0, x));
+    const smooth = (t) => t * t * (3 - 2 * t);
+
+    // Blend a set of { at, ...hexColours } keyframes at position b (0–1), in OKLab
+    function ramp(frames) {
+      const keys = Object.keys(frames[0]).filter((k) => k !== "at");
+      const labs = frames.map((f) => ({ at: f.at, ...Object.fromEntries(keys.map((k) => [k, rgbToOklab(hexToRgb(f[k]))])) }));
+      return (b) => {
+        let i = 0;
+        while (i < labs.length - 2 && b >= labs[i + 1].at) i++;
+        const A = labs[i], B = labs[i + 1];
+        const t = smooth(clamp01((b - A.at) / (B.at - A.at)));
+        return Object.fromEntries(keys.map((k) => [k, oklabToHex(lerp(A[k], B[k], t))]));
+      };
+    }
+
+    // ---------- palettes along the brightness ----------
+    // Night → moonset → dawn → sunrise → morning → full sun
+    const sceneAt = ramp([
+      { at: 0,    top: "#010207", bottom: "#04060E", dawn: "#2A2F5C", page: "#010204", ink: "#D9D4E6" },
+      { at: 0.22, top: "#0A0E24", bottom: "#1F203D", dawn: "#4A3B6A", page: "#0B0D1C", ink: "#D6CCDF" },
+      { at: 0.4,  top: "#2A2B55", bottom: "#E58C74", dawn: "#FF8A5C", page: "#2B2238", ink: "#F0CDBE" },
+      { at: 0.58, top: "#5C86C4", bottom: "#F7CFA0", dawn: "#FFC487", page: "#DCCDBB", ink: "#5A3A1E" },
+      { at: 0.8,  top: "#76ACE5", bottom: "#DCEBF5", dawn: "#FFE9C2", page: "#EDE8DF", ink: "#413D38" },
+      { at: 1,    top: "#86C2F2", bottom: "#F3FAFE", dawn: "#FFF6DA", page: "#F7F4EE", ink: "#36322D" },
+    ]);
+    const sunColourAt = ramp([
+      { at: 0,   disc: "#FF5A36", glow: "#FF6A3D" },
+      { at: 0.3, disc: "#FF9A4A", glow: "#FF9A55" },
+      { at: 1,   disc: "#FFF4C8", glow: "#FFE9A0" },
+    ]);
+
+    // ---------- build the static bits (stars, reflections) ----------
+    const NS = "http://www.w3.org/2000/svg";
+    const $ = (id) => document.getElementById(id);
+    function el(tag, attrs, parent) {
+      const n = document.createElementNS(NS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      parent && parent.appendChild(n);
+      return n;
+    }
+    function mulberry32(a) {
+      return () => {
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    const rand = mulberry32(1202);
+
+    // Stars: brighter ones higher up, fewer toward the bottom of the window
+    for (let i = 0; i < 40; i++) {
+      const y = 14 + Math.pow(rand(), 1.5) * 300;
+      const r = 0.4 + rand() * (y < 160 ? 0.6 : 0.4);
+      el("circle", { cx: (8 + rand() * 244).toFixed(1), cy: y.toFixed(1), r: r.toFixed(2), fill: "#F4F1FF" }, $("stars"));
+    }
+    // A sparkle star or two
+    for (const [x, y] of [[44, 52], [206, 128]]) {
+      const k = 3; // arm length
+      el("path", { d: `M${x} ${y - k}Q${x} ${y} ${x + k} ${y}Q${x} ${y} ${x} ${y + k}Q${x} ${y} ${x - k} ${y}Q${x} ${y} ${x} ${y - k}Z`, fill: "#F4F1FF" }, $("stars"));
+    }
+
+    // ---------- render ----------
+    const root = document.documentElement;
+    const themeMeta = el("meta", {});
+    themeMeta.setAttribute("name", "theme-color");
+    document.head.appendChild(themeMeta);
+
+    const PHASES = [
+      { upTo: 0.04, name: "Moonlight" },
+      { upTo: 0.24, name: "Night" },
+      { upTo: 0.36, name: "Moonset" },
+      { upTo: 0.48, name: "Dawn" },
+      { upTo: 0.64, name: "Sunrise" },
+      { upTo: 0.86, name: "Morning" },
+      { upTo: 1.01, name: "Full sun" },
+    ];
+    const phaseFor = (b) => PHASES.find((p) => b < p.upTo).name;
+
+    function render(b) {
+      const c = sceneAt(b);
+      // Lights out: near 0% everything except the moon and stars fades to almost nothing,
+      // then comes back up over the first quarter of the range
+      const lit = smooth(clamp01(b / 0.25));
+
+      // Sky and the low glow at the bottom of the window
+      $("skyTop").setAttribute("stop-color", c.top);
+      $("skyBottom").setAttribute("stop-color", c.bottom);
+      $("dawnStop").setAttribute("stop-color", c.dawn);
+      $("dawnStop2").setAttribute("stop-color", c.dawn);
+      // The horizon glow peaks around sunrise, then settles into a soft haze
+      const dawnPeak = Math.exp(-((b - 0.42) ** 2) / 0.012);
+      $("dawn").setAttribute("opacity", ((0.18 + 0.82 * dawnPeak) * lit).toFixed(3));
+
+      // Stars fade out before dawn
+      $("stars").setAttribute("opacity", (0.35 * (1 - smooth(clamp01(b / 0.36)))).toFixed(3));
+
+      // Moon: resting low in the window at 0, sinks out of view by 0.4.
+      // Height tracks brightness, so the darkest setting is the lowest light in the sky.
+      const m = clamp01(b / 0.4);
+      const mx = 130 + 26 * m, my = 250 + 135 * m;
+      $("moon").setAttribute("transform", `translate(${mx.toFixed(2)} ${my.toFixed(2)}) rotate(${(-10 + m * 20).toFixed(1)})`);
+
+      // Sun: comes up slightly left of centre from 0.3, reaches the top at 1
+      const s = clamp01((b - 0.3) / 0.7);
+      const theta = s * Math.PI / 2;
+      const sx = 130 - 32 * Math.cos(theta), sy = 395 - 285 * Math.sin(theta);
+      const r = 26 - 6 * s;                    // looks bigger low in the sky
+      const sc = sunColourAt(s);
+      $("sun").setAttribute("transform", `translate(${sx.toFixed(2)} ${sy.toFixed(2)})`);
+      $("sun").setAttribute("opacity", s > 0 ? 1 : 0);
+      $("sunDisc").setAttribute("r", r.toFixed(2));
+      $("sunDisc").setAttribute("fill", sc.disc);
+      $("sunGlowStop").setAttribute("stop-color", sc.glow);
+      $("sunGlowStop2").setAttribute("stop-color", sc.glow);
+      $("sunGlow").setAttribute("r", (70 + 40 * s).toFixed(1));
+      $("sunGlow").setAttribute("opacity", (0.55 + 0.45 * s).toFixed(3));
+
+      // Page follows the light
+      root.style.setProperty("--bg", c.page);
+      // Text sinks into the background at 0% (about 8% visible), full strength by 25%
+      const inkLab = lerp(rgbToOklab(hexToRgb(c.page)), rgbToOklab(hexToRgb(c.ink)), 0.08 + 0.92 * lit);
+      root.style.setProperty("--ink", oklabToHex(inkLab));
+      themeMeta.content = c.page;
+
+      // Readout + a11y
+      const pct = Math.round(b * 100);
+      const phase = phaseFor(b);
+      $("pct").textContent = pct;
+      sky.setAttribute("aria-valuenow", pct);
+      sky.setAttribute("aria-valuetext", `${pct}%, ${phase.toLowerCase()}`);
+    }
+
+    // ---------- interaction ----------
+    const sky = $("sky");
+    let value = 0.7;          // 0–1
+
+    function set(v) {
+      value = clamp01(v);
+      render(value);
+    }
+
+    // Drag anywhere on the sky: up = brighter, 1:1 with the pointer
+    let drag = null;
+    sky.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      sky.setPointerCapture(e.pointerId);
+      sky.classList.add("is-dragging");
+      drag = { y: e.clientY, start: value, h: sky.getBoundingClientRect().height * 0.85 };
+    });
+    sky.addEventListener("pointermove", (e) => {
+      if (drag) set(drag.start + (drag.y - e.clientY) / drag.h);
+    });
+    const endDrag = () => {
+      drag = null;
+      sky.classList.remove("is-dragging");
+    };
+    sky.addEventListener("pointerup", endDrag);
+    sky.addEventListener("pointercancel", endDrag);
+
+    sky.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      set(value - d * 0.0012);
+    }, { passive: false });
+
+
+    set(value);
+  </script>
+</body>
+</html>
