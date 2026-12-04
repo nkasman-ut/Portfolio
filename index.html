@@ -690,8 +690,14 @@
     .stamp.is-armed .stamp__hint { color: var(--stamp-ink); opacity: .55; }
     .stamp__hint[hidden] { display: none; }
 
+    /* Stamp size scales with the screen: big on desktop, smaller on tablet,
+       smallest on phones so a page of stamps doesn't crowd the paper. */
+    :root { --mark-size: 190px; }
+    @media (max-width: 900px) { :root { --mark-size: 140px; } }
+    @media (max-width: 600px) { :root { --mark-size: 88px; } }
+
     .mark {
-      position: absolute; width: 190px; height: 190px;
+      position: absolute; width: var(--mark-size); height: var(--mark-size);
       transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
       pointer-events: none; color: var(--stamp-ink);
       mix-blend-mode: multiply; opacity: .9;
@@ -700,7 +706,7 @@
 
     /* cursor-following preview while armed */
     .ghost {
-      position: fixed; width: 150px; height: 150px;
+      position: fixed; width: calc(var(--mark-size) * 0.8); height: calc(var(--mark-size) * 0.8);
       transform: translate(-50%, -50%) rotate(-4deg);
       pointer-events: none; color: var(--stamp-ink); opacity: .5;
       z-index: 50; display: none;
@@ -1621,9 +1627,10 @@ Texture images: Unsplash</p>
     pad.addEventListener('click', (e) => {
       if (!armedSVG) return;
       const rect = pad.getBoundingClientRect();
-      // Keep the stamp fully inside the paper (its box is ~190px, so ~95px radius).
-      const mx = Math.min(Math.max(e.clientX - rect.left, 95), rect.width - 95);
-      const my = Math.min(Math.max(e.clientY - rect.top, 95), rect.height - 95);
+      // Keep the stamp fully inside the paper (radius = half the current stamp size).
+      const r = (parseFloat(getComputedStyle(pad).getPropertyValue('--mark-size')) || 190) / 2;
+      const mx = Math.min(Math.max(e.clientX - rect.left, r), rect.width - r);
+      const my = Math.min(Math.max(e.clientY - rect.top, r), rect.height - r);
       const draft = {
         city: armedLoc.city,
         country: armedLoc.country,
