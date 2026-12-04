@@ -18,7 +18,8 @@
     }
 
     * { box-sizing: border-box; }
-    html { background: var(--surface); }
+    html { background: var(--surface); scrollbar-width: none; }   /* the page edges show where you are instead */
+    html::-webkit-scrollbar { display: none; }
     body {
       margin: 0;
       font-family: var(--sans);
@@ -46,7 +47,7 @@
     .top a:hover { opacity: 1; }
 
     .hint {
-      position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+      position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
       margin: 0;
       font: 400 16px/1.2 Newsreader, Georgia, serif;   /* the same serif as the poem */
       white-space: nowrap;
@@ -56,6 +57,26 @@
     }
 
     #gl.is-clickable { cursor: pointer; }
+
+    /* Where you are in the book, shown only while it's open */
+    .progress { opacity: 0; visibility: hidden; transition: opacity .6s ease, visibility 0s linear .6s; }
+    .progress.is-on { opacity: 1; visibility: visible; transition: opacity .6s ease; }
+
+    /* the page edges: the pages still to come, stacked at the bottom of the book, on the green back board */
+    .edges {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 1;
+      display: flex; flex-direction: column;
+      box-shadow: 0 -1px 3px rgba(40, 25, 16, .08);
+    }
+    .edges button {
+      display: block; width: 100%; height: 4px; padding: 0; border: 0; cursor: pointer;
+      background: #EFE9DE; border-bottom: 1px solid #C9BFB0;       /* paper */
+      transition: height .35s ease, opacity .35s ease, background .2s ease;
+    }
+    .edges button.is-vellum { background: #F8F6F1; border-bottom-color: #D8D0C4; }
+    .edges button:hover { background: #FFF; }
+    .edges button.is-gone { height: 0; border-bottom-width: 0; pointer-events: none; }
+    .edges::after { content: ""; display: block; height: 3px; background: #1B362A; }   /* the back board */
 
     .sr-only {
       position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -77,6 +98,7 @@
     </section>
   </main>
   <p class="hint" id="hint">Click to open</p>
+  <nav class="edges progress" id="edges" aria-label="Pages"></nav>
 
   <script>
   (() => {
@@ -766,7 +788,7 @@
           sheetTex.push([makeTex(c), makeTex(blurred(c, 2.5 * cssToTex, null, .5))]);
         }
       }
-      boundFor = -1;
+      boundFor = "";
     }
 
     // the cover: bookcloth with its title, power-of-two so it can be mipmapped
@@ -781,18 +803,20 @@
       }
       return makeTex(clothCache.canvas, true);
     }
-    // bind what's visible while sheet k is the one lifting
-    let boundFor = -1;
+    // bind what's visible while sheet k is the one lifting. Beneath it is normally the next sheet;
+    // when the book closes, the cover comes straight down onto the last page instead.
+    let boundFor = "", coverOnto = null;
     function bindFor(k) {
-      if (boundFor === k) return;
-      boundFor = k;
+      const next = k === 0 && coverOnto !== null ? coverOnto : k + 1;
+      if (boundFor === `${k}:${next}`) return;
+      boundFor = `${k}:${next}`;
       const bind = (unit, tex) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
       const curlV = SHEETS[k].type === "vellum";
-      const stackV = SHEETS[k + 1].type === "vellum";
-      const bottom = stackV ? k + 2 : k + 1;
+      const stackV = SHEETS[next].type === "vellum";
+      const bottom = stackV ? next + 1 : next;
       sheetTex[bottom].forEach((t, i) => bind(i, t));
-      bind(4, stackV ? sheetTex[k + 1][0] : NO_INK);
-      bind(5, stackV ? sheetTex[k + 1][1] : NO_INK);
+      bind(4, stackV ? sheetTex[next][0] : NO_INK);
+      bind(5, stackV ? sheetTex[next][1] : NO_INK);
       bind(6, sheetTex[k][0]);
       bind(7, curlV ? sheetTex[k][1] : NO_INK);
       gl.uniform1f(U.uCurlV, curlV ? 1 : 0);
@@ -863,6 +887,29 @@
       gl.uniform1f(U.uR, R);
       gl.uniform1f(U.uLift, e);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      if (book.state === "open") showProgress(Pv);
+    }
+
+    /* ================= Where you are =================
+       Instead of a scrollbar: the edges of the pages still to come, stacked at the bottom of the
+       book (click one to turn to it) */
+    const edgesEl = document.getElementById("edges");
+    const edgeEls = SHEETS.map((sh, i) => {
+      if (i === 0) return null;                              // the cover isn't a page
+      const b = document.createElement("button");
+      b.className = sh.type === "vellum" ? "is-vellum" : "";
+      b.setAttribute("aria-label", `Page ${i}`);
+      b.addEventListener("click", () => scrollTo({ top: scrollFor(i), behavior: "instant" }));
+      edgesEl.appendChild(b);
+      return b;
+    });
+    function showProgress(Pv) {
+      const top = Math.floor(Pv + .002), q = Math.max(0, Pv - top);
+      edgeEls.forEach((b, i) => {
+        if (!b) return;
+        b.classList.toggle("is-gone", i < top);
+        b.style.opacity = i === top ? 1 - q : "";              // the page being lifted fades from the stack
+      });
     }
 
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -934,10 +981,10 @@
     /* ================= The book =================
        closed: lying small in the middle, with room around it · opening: the view zooms in
        while the cover turns over · open: scrolling turns the sheets · closing: at the end, the
-       sheets fall back, the cover comes down and the view pulls back out */
-    const book = { state: "closed", t0: 0, from: 0, riffle: 0 };
+       cover comes straight down over the last page and the view pulls back out */
+    const book = { state: "closed", t0: 0 };
     let zoom = 0;                                              // 0 = the closed book, 1 = the page fills the window
-    const ZOOM_T = reduce ? .01 : 1.3, COVER_T = reduce ? .01 : 1.4, RIFFLE_PER = reduce ? .001 : .26;
+    const ZOOM_T = reduce ? .01 : 1.3, COVER_T = reduce ? .01 : 1.4;
     const bookScale = () => innerWidth < 640 ? .64 : .44;     // the closed book's share of the window
     const easeIO = (u) => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     const clamp01 = (u) => Math.min(1, Math.max(0, u));
@@ -961,6 +1008,9 @@
                  : book.state === "open" && target < 1.02 ? "Scroll to lift the page" : "";
       if (text) hint.textContent = text;
       hint.style.opacity = text ? .85 : 0;
+      const open = book.state === "open";
+      if (open) showProgress(shown);
+      edgesEl.classList.toggle("is-on", open);
     }
 
     function openBook() {
@@ -973,7 +1023,8 @@
     function closeBook() {
       clearTimeout(idleTimer); fall = null;
       book.state = "closing"; book.t0 = performance.now();
-      book.from = shown; book.riffle = (shown - 1) * RIFFLE_PER;
+      coverOnto = LIFTS;                                     // the pages stay turned: the cover closes onto the last one
+      side = 0;
       root.style.overflow = "hidden";
       canvas.classList.remove("is-clickable");
       updateHint();
@@ -991,25 +1042,19 @@
           updateHint();
         }
       } else {
-        if (t < book.riffle) {                               // the sheets fall back, quickly
-          shown = 1 + (book.from - 1) * (1 - easeIO(t / book.riffle));
-          zoom = 1;
-        } else {
-          if (side !== 0 && shown >= 1) side = 0;
-          const tc = t - book.riffle;
-          shown = .999 * (1 - easeIO(clamp01(tc / COVER_T)));          // the cover comes down
-          zoom = 1 - easeIO(clamp01((tc - COVER_T) / ZOOM_T));          // then the view pulls back out
-          if (tc >= COVER_T + ZOOM_T) {
-            book.state = "closed"; zoom = 0; shown = target = 0;
-            scrollTo({ top: 0, behavior: "instant" });
-            updateHint();
-          }
+        shown = .999 * (1 - easeIO(clamp01(t / COVER_T)));           // the cover comes down
+        zoom = 1 - easeIO(clamp01((t - COVER_T) / ZOOM_T));           // then the view pulls back out
+        if (t >= COVER_T + ZOOM_T) {
+          book.state = "closed"; zoom = 0; shown = target = 0;
+          coverOnto = null;                                  // reopened, it starts from the first page again
+          scrollTo({ top: 0, behavior: "instant" });
+          updateHint();
         }
       }
       draw(shown);
     }
     addEventListener("click", (ev) => {
-      if (ev.target.closest("a")) return;
+      if (ev.target.closest("a, .edges")) return;
       if (book.state === "closed" && overBook(ev)) openBook();
       else if (book.state === "open" && atEnd()) closeBook();
     });
