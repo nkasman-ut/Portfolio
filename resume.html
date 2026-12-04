@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume — Nathalia Kasman</title>
+  <!-- Favicons -->
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/favicon/apple-touch-icon.png" />
+  <link rel="manifest" href="/assets/favicon/site.webmanifest" />
+  <meta name="description" content="Resume of Nathalia Kasman, Product Designer. View it here or download the PDF." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- Body: Plus Jakarta Sans. Accent: Gotu (matches the homepage). -->
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #F2F0ED;
+      --ink: #413D38;
+      --ink-body: #423D38;
+      --muted: #6b665f;
+      --edge: #E4E1DC;
+      --font-accent: "Gotu", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --gutter: clamp(20px, 5vw, 80px);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink-body);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bar {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 16px 24px;
+      padding: clamp(20px, 3vw, 36px) var(--gutter) 20px;
+    }
+    .back {
+      display: inline-block;
+      font-size: 15px; color: var(--ink-body); text-decoration: none;
+      border-bottom: 2px dotted #C1AD6A; /* ochre, same as the first project's video frame */
+      transition: border-color .25s ease;
+    }
+    .back:hover { border-bottom-color: var(--ink); }
+    /* Kept for screen readers and the document outline; not shown. */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn {
+      font-family: var(--font-body); font-size: 15px; font-weight: 500;
+      border-radius: 10px; padding: 12px 20px;
+      text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--ink); white-space: nowrap;
+      transition: transform .12s ease, opacity .18s ease, background .18s ease, color .18s ease;
+    }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+    .btn--primary { background: var(--ink); color: #fff; }
+    .btn--primary:hover { opacity: .9; }
+    .btn--secondary { background: transparent; color: var(--ink); }
+    .btn--secondary:hover { background: var(--ink); color: #fff; }
+    .btn:active { transform: translateY(1px); }
+
+    /* The resume's pages, drawn straight onto the page as paper sheets. */
+    .sheets {
+      display: flex; flex-direction: column; align-items: center; gap: 24px;
+      padding: 8px var(--gutter) clamp(40px, 6vw, 96px);
+    }
+    .sheets canvas {
+      display: block; width: 100%; max-width: 860px; height: auto;
+      background: #fff; border-radius: 4px;
+      box-shadow: 0 1px 2px rgba(40, 34, 30, 0.06), 0 12px 40px rgba(40, 34, 30, 0.08);
+    }
+    /* Shown before the PDF has been uploaded, or if it can't be drawn. */
+    .note {
+      height: 100%; min-height: 50vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: 40px 24px; text-align: center;
+    }
+    .note p { margin: 0; font-size: clamp(16px, 1.6vw, 20px); line-height: 1.5; max-width: 30em; }
+    .note .note__title { font-family: var(--font-accent); font-size: clamp(26px, 3vw, 36px); color: var(--ink); line-height: 1.1; }
+
+    [hidden] { display: none !important; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .back { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="back" href="/">← Back to portfolio</a>
+    <h1 class="sr-only">Nathalia Kasman — Resume</h1>
+    <div class="actions" id="actions">
+      <a class="btn btn--primary" id="download" href="/assets/resume/Nathalia-Kasman-Resume.pdf" download="Nathalia-Kasman-Resume.pdf">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+        Download resume
+      </a>
+    </div>
+  </header>
+
+  <main class="sheets" id="sheets" aria-label="Nathalia Kasman's resume">
+    <!-- Placeholder until the PDF is uploaded to /assets/resume/ -->
+    <div class="note" id="soon" hidden>
+      <p class="note__title">Resume coming soon</p>
+      <p>It's being updated. In the meantime, find me on <a class="back" href="https://www.linkedin.com/in/natkasman/" target="_blank" rel="noopener noreferrer">LinkedIn</a>.</p>
+    </div>
+    <!-- If the pages can't be drawn (old browser, CDN blocked) -->
+    <div class="note" id="failed" hidden>
+      <p class="note__title">The resume couldn't be shown here.</p>
+      <p>Use <strong>Download resume</strong> above to view it.</p>
+    </div>
+  </main>
+
+  <script type="module">
+    // Draw each page of the PDF as a plain sheet with PDF.js. No browser PDF
+    // viewer (toolbar, thumbnails, gray backdrop), and it works on phones too.
+    const PDF = document.getElementById('download').getAttribute('href');
+    const sheets = document.getElementById('sheets');
+    const show = (id) => {
+      document.getElementById(id).hidden = false;
+      if (id === 'soon') document.getElementById('actions').hidden = true;
+    };
+
+    async function render() {
+      const head = await fetch(PDF, { method: 'HEAD' }).catch(() => null);
+      if (head && !head.ok) return show('soon');
+
+      const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+      const doc = await pdfjs.getDocument(PDF).promise;
+
+      // Always draw at the sheet's full width (860px) × pixel ratio, so it stays
+      // sharp if the window is widened later; CSS scales it down on small screens.
+      const cssWidth = 860;
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      for (let n = 1; n <= doc.numPages; n++) {
+        const page = await doc.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: (cssWidth / base.width) * dpr });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.setAttribute('role', 'img');
+        canvas.setAttribute('aria-label', 'Resume, page ' + n + ' of ' + doc.numPages);
+        sheets.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      }
+    }
+
+    render().catch(() => show('failed'));
+  </script>
+</body>
+</html>

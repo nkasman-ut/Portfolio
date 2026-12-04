@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Motion Playground — Text Reveal Tool</title>
+  <title>Motion Playground</title>
   <!-- Favicons -->
   <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png" />
@@ -13,7 +13,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Gowun+Batang:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <style>
     @font-face {
@@ -55,9 +55,9 @@
       padding: 28px 40px;
       min-height: 100vh;
     }
-    .topbar { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+    .topbar { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px 14px; margin-bottom: 8px; }
     .topbar h1 {
-      font-family: var(--font-accent); font-weight: 400; font-size: 26px;
+      font-family: "Tagada", Georgia, serif; /* the tool's own title stays put when you swap fonts */ font-weight: 400; font-size: 26px;
       letter-spacing: -0.02em; color: var(--ink); margin: 0;
     }
     .topbar .tag {
@@ -82,6 +82,28 @@
       text-align: center; margin: 0; max-width: 100%;
     }
     #headline .space { display: inline-block; }
+    .stage__copy { display: flex; flex-direction: column; align-items: center; max-width: 100%; }
+    #subhead {
+      font-family: var(--font-accent); font-weight: 400;
+      line-height: 1.08; letter-spacing: -0.02em; color: var(--ink);
+      text-align: center; margin: 0.5em 0 0; max-width: 16em;
+    }
+    #subhead .w { display: inline-block; white-space: nowrap; }
+    #bio {
+      font-family: var(--font-body); color: var(--ink-body);
+      line-height: 1.6; text-align: center; max-width: 36em; margin: 2.2em 0 0;
+    }
+    #bio p { margin: 0 0 0.9em; }
+    #bio p:last-child { margin-bottom: 0; }
+    #bio u { text-decoration: none; border-bottom: 1px dotted rgba(65,61,56,0.5); }
+    .presets { display: flex; flex-direction: column; gap: 8px; }
+    .preset-btn {
+      text-align: left; border: 1px solid var(--divider-strong); background: var(--panel);
+      border-radius: 12px; padding: 10px 12px; cursor: pointer; font-family: var(--font-body);
+    }
+    .preset-btn:hover { border-color: var(--ink); }
+    .preset-btn .n { display: block; font-weight: 600; font-size: 13.5px; color: var(--ink); }
+    .preset-btn .k { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
 
     .stage-foot {
       display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -169,6 +191,65 @@
     }
     .modeview { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
+    /* ---------------- ACCENT FONT SWITCH ---------------- */
+    .fontsw {
+      display: inline-flex; gap: 2px; align-self: center;
+      background: #EAE7E1; border-radius: 999px; padding: 3px;
+    }
+    .fontsw button {
+      font-family: var(--font-body); font-size: 12.5px; font-weight: 500; white-space: nowrap;
+      border: 0; background: transparent; color: var(--muted);
+      padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    }
+    .fontsw button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .fontsw__label { font-size: 12px; color: var(--muted); align-self: center; }
+
+    /* ---------------- SECTION-REVEAL PLAYGROUND ---------------- */
+    .secstage {
+      position: relative; flex: 1; min-height: 0;
+      border: 1px solid var(--divider); border-radius: 20px; overflow: hidden;
+      background: var(--bg);
+    }
+    .secscroll {
+      height: 100%; overflow-y: auto; scroll-behavior: smooth;
+      padding: 0 clamp(20px, 5vw, 56px);
+      scrollbar-width: thin; scrollbar-color: var(--divider-strong) transparent;
+    }
+    .mhero { min-height: 88%; display: flex; flex-direction: column; justify-content: center; }
+    .mhero__title {
+      font-family: var(--font-accent); font-weight: 400; color: var(--ink); margin: 0;
+      font-size: clamp(44px, 7vw, 88px); line-height: 1; letter-spacing: -0.04em;
+    }
+    .mhero__sub {
+      font-family: var(--font-accent); font-weight: 400; color: var(--ink); margin: 18px 0 0;
+      font-size: clamp(22px, 3vw, 36px); line-height: 1.08; letter-spacing: -0.02em; max-width: 14em;
+    }
+    .mhero__note { margin: 28px 0 0; font-size: 13px; color: var(--muted); }
+    .msec { padding: 64px 0 8px; }
+    .msec:last-child { padding-bottom: 55%; }
+    .msec__eyebrow { font-size: 13px; color: var(--ink); margin: 0 0 8px; }
+    .msec__title {
+      font-family: var(--font-accent); font-weight: 400; color: var(--ink); margin: 0 0 20px;
+      font-size: clamp(24px, 3vw, 34px); line-height: 1.15; letter-spacing: -0.01em;
+    }
+    .msec__media {
+      display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px;
+      height: clamp(170px, 24vw, 280px);
+    }
+    .msec__tile {
+      border-radius: 14px; background: var(--tile, #D5E3B0); position: relative; overflow: hidden;
+    }
+    /* a mock "screen" inside each tile so it reads like the real media */
+    .msec__tile::after {
+      content: ""; position: absolute; left: 12%; right: 12%; top: 14%; bottom: -6%;
+      border-radius: 10px 10px 0 0; background: rgba(255,255,255,0.78);
+      box-shadow: 0 10px 30px rgba(40,34,30,0.12);
+    }
+    .msec__desc {
+      margin: 18px 0 0 auto; max-width: 460px;
+      font-size: 14px; line-height: 1.6; color: var(--ink-body);
+    }
+
     /* ---------------- STICKY-STACK PLAYGROUND ---------------- */
     .stackstage {
       position: relative; flex: 1; min-height: 0;
@@ -239,7 +320,7 @@
     .scrollcue.gone { opacity: 0; }
 
     @media (prefers-reduced-motion: reduce) {
-      .stackscroll { scroll-behavior: auto; }
+      .stackscroll, .secscroll { scroll-behavior: auto; }
       .stackscroll.dim .spanel { animation: none; }
     }
   </style>
@@ -253,19 +334,44 @@
         <span class="tag" id="modeTag">text reveal playground</span>
         <div class="modes" id="modes">
           <button data-mode="text" class="is-active" type="button">Text reveal</button>
+          <button data-mode="section" type="button">Section reveal</button>
           <button data-mode="stack" type="button">Sticky stack</button>
+        </div>
+        <div class="fontsw" id="fontsw" role="group" aria-label="Accent font">
+          <button type="button" data-font="tagada" aria-pressed="true">Tagada</button>
+          <button type="button" data-font="gowun" aria-pressed="false">Gowun Batang</button>
+          <button type="button" data-font="gotu" aria-pressed="false">Gotu</button>
         </div>
       </div>
 
       <!-- ---- TEXT REVEAL STAGE ---- -->
       <div class="modeview" id="stageText">
         <div class="stage">
-          <h2 id="headline">I'm Nathalia</h2>
+          <div class="stage__copy">
+            <h2 id="headline">I'm Nathalia</h2>
+            <p id="subhead">Product Designer with 6+ years of experience designing end-to-end</p>
+            <div id="bio">
+              <p>Currently designing 0 to 1 products at <u>User Interviews</u>. (acquired by UserTesting). Previously at <u>AstraZeneca</u>.</p>
+              <p>I thrive in the in-between spaces—where ideas are still forming and close partnerships shape the strategy, direction, and outcome.</p>
+            </div>
+          </div>
         </div>
         <div class="stage-foot">
           <button class="btn btn--primary" id="replay">↻ Replay</button>
           <label class="chk"><input type="checkbox" id="autoplay" checked /> Autoplay on change</label>
           <label class="chk"><input type="checkbox" id="loop" /> Loop</label>
+        </div>
+      </div>
+
+      <!-- ---- SECTION REVEAL STAGE ---- -->
+      <div class="modeview" id="stageSection" hidden>
+        <div class="secstage">
+          <div class="secscroll" id="secScroll"></div>
+          <div class="scrollcue" id="secCue">Scroll ↓</div>
+        </div>
+        <div class="stage-foot">
+          <button class="btn btn--primary" id="secReplay" type="button">↻ Replay from top</button>
+          <label class="chk"><input type="checkbox" id="secRepeat" checked /> Replay each time a section scrolls back in</label>
         </div>
       </div>
 
@@ -286,7 +392,21 @@
     <div class="panel">
      <div id="ctrlText">
       <div class="section">
-        <h2>Style</h2>
+        <h2>Header presets</h2>
+        <div class="presets">
+          <button type="button" class="preset-btn" data-preset="header">
+            <span class="n">Fade up → Breeze → soft fade</span>
+            <span class="k">Name fades up, the subtitle breezes in, then the paragraph quietly fades in (2.5s)</span>
+          </button>
+          <button type="button" class="preset-btn" data-preset="site">
+            <span class="n">Current site</span>
+            <span class="k">Wave on the name only; subtitle and paragraph just appear</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Title style</h2>
         <div class="styles" id="styles"></div>
         <p class="style-desc" id="styleDesc"></p>
       </div>
@@ -359,6 +479,62 @@
       </div>
 
       <div class="section">
+        <h2>Subtitle</h2>
+        <label class="chk"><input type="checkbox" id="subOn" checked /> Animate the subtitle after the title</label>
+        <div id="subCtrls">
+          <div class="field">
+            <label>Subtitle style</label>
+            <select id="subStyle"></select>
+          </div>
+          <div class="knob" id="subDurWrap">
+            <div class="knob__top"><span class="knob__label">Subtitle duration</span><span class="knob__val" id="subDurOut"></span></div>
+            <input type="range" id="subDur" min="150" max="2400" step="10" value="1100" />
+          </div>
+          <div class="field">
+            <label>Subtitle text</label>
+            <input type="text" id="subText" value="Product Designer with 6+ years of experience designing end-to-end" />
+          </div>
+          <div class="field">
+            <label>Reveal by</label>
+            <select id="subSplit">
+              <option value="word">Word</option>
+              <option value="ch">Letter</option>
+              <option value="line">Whole line at once</option>
+            </select>
+          </div>
+          <div class="knob">
+            <div class="knob__top"><span class="knob__label">Gap after title</span><span class="knob__val" id="subGapOut"></span></div>
+            <input type="range" id="subGap" min="-800" max="1000" step="10" value="-200" />
+          </div>
+          <div class="knob" id="subStepWrap">
+            <div class="knob__top"><span class="knob__label">Subtitle stagger</span><span class="knob__val" id="subStepOut"></span></div>
+            <input type="range" id="subStep" min="0" max="200" step="5" value="60" />
+          </div>
+          <p class="hint">"Same as title" reuses the title's style, duration and easing. A negative gap starts the subtitle before the title finishes, so they overlap.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Paragraph</h2>
+        <label class="chk"><input type="checkbox" id="bioOn" checked /> Fade in the "Currently…" paragraph</label>
+        <div id="bioCtrls">
+          <div class="knob">
+            <div class="knob__top"><span class="knob__label">Duration</span><span class="knob__val" id="bioDurOut"></span></div>
+            <input type="range" id="bioDur" min="200" max="2400" step="10" value="900" />
+          </div>
+          <div class="knob">
+            <div class="knob__top"><span class="knob__label">Lift</span><span class="knob__val" id="bioLiftOut"></span></div>
+            <input type="range" id="bioLift" min="0" max="20" step="1" value="4" />
+          </div>
+          <div class="knob">
+            <div class="knob__top"><span class="knob__label">Gap after subtitle</span><span class="knob__val" id="bioGapOut"></span></div>
+            <input type="range" id="bioGap" min="-1500" max="1000" step="1" value="-372" />
+          </div>
+          <p class="hint">One quiet fade for the whole paragraph block. Lift 0 fades it in place.</p>
+        </div>
+      </div>
+
+      <div class="section">
         <h2>Export — paste into index.html</h2>
         <div class="export__actions">
           <button class="btn" data-copy="css">Copy CSS</button>
@@ -369,6 +545,68 @@
         <p class="hint" id="outHint"></p>
       </div>
      </div><!-- /#ctrlText -->
+
+     <!-- ---- SECTION REVEAL CONTROLS ---- -->
+     <div id="ctrlSection" hidden>
+      <div class="section">
+        <h2>Style</h2>
+        <div class="styles" id="secStyles"></div>
+        <p class="style-desc" id="secDesc"></p>
+      </div>
+
+      <div class="section">
+        <h2>Timing &amp; motion</h2>
+        <div class="knob" data-secknob="dur">
+          <div class="knob__top"><span class="knob__label">Duration</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="dur" min="200" max="2000" step="10" />
+        </div>
+        <div class="knob" data-secknob="dist">
+          <div class="knob__top"><span class="knob__label">Distance</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="dist" min="0" max="80" step="1" />
+        </div>
+        <div class="knob" data-secknob="blur">
+          <div class="knob__top"><span class="knob__label">Blur amount</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="blur" min="0" max="24" step="1" />
+        </div>
+        <div class="knob" data-secknob="scale">
+          <div class="knob__top"><span class="knob__label">Scale from</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="scale" min="0.8" max="1" step="0.01" />
+        </div>
+        <div class="knob" data-secknob="soft">
+          <div class="knob__top"><span class="knob__label">Edge softness</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="soft" min="10" max="100" step="1" />
+        </div>
+        <div class="field" data-secknob="ease">
+          <label>Easing</label>
+          <select data-secvar="ease">
+            <option value="site">Site default</option>
+            <option value="smooth">Smooth (ease-out)</option>
+            <option value="snappy">Snappy</option>
+            <option value="gentle">Gentle</option>
+            <option value="inout">Ease in-out</option>
+            <option value="linear">Linear</option>
+          </select>
+        </div>
+        <div class="knob" data-secknob="stagger">
+          <div class="knob__top"><span class="knob__label">Stagger inside section</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="stagger" min="0" max="300" step="5" />
+        </div>
+        <div class="knob" data-secknob="threshold">
+          <div class="knob__top"><span class="knob__label">Starts when this much is visible</span><span class="knob__val" data-secout></span></div>
+          <input type="range" data-secvar="threshold" min="0" max="60" step="1" />
+        </div>
+        <p class="hint">Stagger 0 brings the whole section in at once (like the site today). Above 0, the eyebrow, title, media and description come in one after another.</p>
+      </div>
+
+      <div class="section">
+        <h2>Export — paste into index.html</h2>
+        <div class="export__actions">
+          <button class="btn" data-seccopy="secOutCss">Copy CSS</button>
+        </div>
+        <pre class="code" id="secOutCss"></pre>
+        <p class="hint" id="secHint"></p>
+      </div>
+     </div><!-- /#ctrlSection -->
 
      <!-- ---- STICKY STACK CONTROLS ---- -->
      <div id="ctrlStack" hidden>
@@ -466,6 +704,18 @@
             "from{opacity:0;transform:translateY(" + c.dist + "em)}" +
             "to{opacity:1;transform:translateY(0)}") +
             unit(s, "fade", c);
+        }
+      },
+      breeze: {
+        label: "Breeze", kind: "still fade, sweeps across",
+        desc: "No movement at all: letters stay where they are and fade in as a soft wave washing left to right, like a breath across the line. Long fades with a short stagger keep several letters mid-fade at once.",
+        knobs: ["dur","step","delay","ease","order","blur"],
+        defaults: { dur: 1100, step: 38, delay: 0, ease: "gentle", blur: 3 },
+        css: function (s, c) {
+          return kf("breeze",
+            "from{opacity:0;filter:blur(" + c.blur + "px)}" +
+            "to{opacity:1;filter:blur(0)}") +
+            unit(s, "breeze", c);
         }
       },
       blur: {
@@ -620,8 +870,16 @@
     // per-knob live values (merged with the active style's defaults)
     var vals = {};
 
+    // subtitle: follows the title, reusing the title's style
+    // style "same" = reuse the title's style and timing; any other id = its own style
+    var sub = { on: true, style: "same", dur: 1100, text: "Product Designer with 6+ years of experience designing end-to-end", split: "word", gap: -200, step: 60 };
+    // the "Currently…" paragraph: one plain fade for the whole block
+    var bio = { on: false, dur: 900, lift: 4, gap: -400 };
+
     var live = document.getElementById("live");
     var headline = document.getElementById("headline");
+    var subhead = document.getElementById("subhead");
+    var bioEl = document.getElementById("bio");
     var stylesEl = document.getElementById("styles");
     var descEl = document.getElementById("styleDesc");
     var jsTimers = [];
@@ -741,6 +999,79 @@
       });
     }
 
+    // When the title's reveal ends, in ms from the start.
+    function titleEnd() {
+      var s = STYLES[state.style];
+      var d = vals.delay || 0;
+      if (s.whole) return d + (vals.dur || 0);
+      var chs = headline.querySelectorAll(".ch");
+      if (state.style === "typewriter") return d + headline.children.length * (vals.step || 0);
+      var maxI = 0;
+      chs.forEach(function (ch) { maxI = Math.max(maxI, parseInt(ch.style.getPropertyValue("--i")) || 0); });
+      return d + maxI * (vals.step || 0) + (vals.dur || 0);
+    }
+    function subStyleId() { return sub.style === "same" ? state.style : sub.style; }
+    function subStyle() { return STYLES[subStyleId()]; }
+    // Subtitle values: the title's (or its own style's defaults), re-timed to follow the title.
+    function subVals() {
+      var own = sub.style !== "same";
+      return Object.assign({}, own ? STYLES[sub.style].defaults : vals, {
+        order: "ltr",
+        dur: own ? sub.dur : vals.dur,
+        step: sub.split === "line" ? 0 : sub.step,
+        delay: Math.max(0, Math.round(titleEnd() + sub.gap))
+      });
+    }
+    // Subtitle CSS uses its own keyframe names so it never overwrites the title's.
+    function subCss(scope) {
+      return subStyle().css(scope, subVals()).replace(/samp-/g, "sub-");
+    }
+    function subEnd() {
+      if (!sub.on) return titleEnd();
+      var v = subVals(), st = subStyle();
+      if (st.whole) return v.delay + v.dur;
+      var n = subhead.querySelectorAll(".ch").length;
+      if (subStyleId() === "typewriter") return v.delay + n * v.step;
+      return v.delay + Math.max(0, n - 1) * v.step + v.dur;
+    }
+    function bioDelay() { return Math.max(0, Math.round(subEnd() + bio.gap)); }
+    function bioCss(scope, kfName) {
+      return "@keyframes " + kfName + "{from{opacity:0;transform:translateY(" + bio.lift + "px)}to{opacity:1;transform:none}}" +
+        scope + "{animation:" + kfName + " " + bio.dur + "ms " + EASES.gentle + " " + bioDelay() + "ms both}";
+    }
+    function sequenceEnd() {
+      return Math.max(subEnd(), bio.on ? bioDelay() + bio.dur : 0);
+    }
+
+    // Subtitle is split with real spaces between words so the long line can wrap.
+    function splitSub() {
+      subhead.innerHTML = "";
+      subhead.setAttribute("aria-label", sub.text);
+      if (!sub.on) { subhead.textContent = sub.text; return; }
+      if (subStyle().whole) { subhead.textContent = sub.text; return; }
+      var words = sub.text.split(/\s+/).filter(Boolean);
+      var i = 0;
+      words.forEach(function (w, wi) {
+        if (wi) subhead.appendChild(document.createTextNode(" "));
+        if (sub.split === "ch") {
+          var wrap = document.createElement("span");
+          wrap.className = "w";
+          for (var k = 0; k < w.length; k++) {
+            var c = document.createElement("span");
+            c.className = "ch"; c.textContent = w[k]; c.dataset.final = w[k];
+            c.style.setProperty("--i", i++);
+            wrap.appendChild(c);
+          }
+          subhead.appendChild(wrap);
+        } else {
+          var span = document.createElement("span");
+          span.className = "ch"; span.textContent = w; span.dataset.final = w;
+          span.style.setProperty("--i", sub.split === "line" ? 0 : i++);
+          subhead.appendChild(span);
+        }
+      });
+    }
+
     function computeOrder(n, mode) {
       var out = [];
       for (var i = 0; i < n; i++) {
@@ -757,6 +1088,8 @@
 
     function applySize() {
       headline.style.fontSize = state.size + "px";
+      subhead.style.fontSize = Math.round(state.size * 0.52) + "px";
+      bioEl.style.fontSize = Math.max(13, Math.round(state.size * 0.17)) + "px";
       var so = document.querySelector('[data-knob="size"] [data-out]');
       if (so) so.textContent = state.size + "px";
     }
@@ -765,7 +1098,9 @@
     function render(play) {
       var s = STYLES[state.style];
       var c = vals;
-      live.textContent = s.css("#headline", c);
+      splitSub(); // keep the subtitle in step even when autoplay is off
+      live.textContent = s.css("#headline", c) + (sub.on ? subCss("#subhead") : "") +
+        (bio.on ? bioCss("#bio", "samp-bio") : "");
       updateExport();
       if (play && document.getElementById("autoplay").checked) replay();
       else if (!play) replay();
@@ -776,40 +1111,46 @@
     function replay() {
       clearTimers();
       headline.classList.remove("is-typing");
+      subhead.classList.remove("is-typing");
       var s = STYLES[state.style];
-
-      if (s.js) { runJS(state.style); return; }
 
       // CSS restart: rebuild spans so animations re-run from the start
       splitHeadline();
+      splitSub();
+      // restart the paragraph's fade (its element is never rebuilt)
+      bioEl.style.animation = "none"; void bioEl.offsetWidth; bioEl.style.animation = "";
+      if (s.js) runJS(state.style, headline, vals.delay || 0, vals.step, vals.dur);
+      if (sub.on && subStyle().js) { var sv = subVals(); runJS(subStyleId(), subhead, sv.delay, sv.step, sv.dur); }
       // force reflow
       void headline.offsetWidth;
     }
 
     // ---- JS-driven styles ----
-    function runJS(id) {
-      var chars = [].slice.call(headline.querySelectorAll(".ch"));
-      var spaces = [].slice.call(headline.querySelectorAll(".space"));
+    function runJS(id, root, startAt, stepMs, durMs) {
+      var chars = [].slice.call(root.querySelectorAll(".ch"));
+      var spaces = [].slice.call(root.querySelectorAll(".space"));
       if (id === "typewriter") {
         chars.forEach(function (ch) { ch.style.opacity = "0"; });
         spaces.forEach(function (sp) { sp.style.opacity = "0"; });
-        headline.classList.add("is-typing");
-        var all = [].slice.call(headline.children); // in DOM order
+        var all = chars.concat(spaces).sort(function (a, b) {
+          return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+        }); // in DOM order
         var shown = 0;
         function step() {
-          if (shown >= all.length) { return; }
+          if (shown >= all.length) { root.classList.remove("is-typing"); return; }
+          root.classList.add("is-typing");
           all[shown].style.opacity = "1";
           shown++;
-          jsTimers.push(setTimeout(step, vals.step));
+          jsTimers.push(setTimeout(step, stepMs));
         }
-        jsTimers.push(setTimeout(step, vals.delay || 0));
+        jsTimers.push(setTimeout(step, startAt));
       } else if (id === "scramble") {
         var glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz@#%&*+=/";
         chars.forEach(function (ch) {
           var final = ch.dataset.final;
           var order = parseInt(ch.style.getPropertyValue("--i")) || 0;
-          var start = (vals.delay || 0) + order * vals.step;
-          var ticks = Math.max(3, Math.round(vals.dur / 45));
+          var start = startAt + order * stepMs;
+          var ticks = Math.max(3, Math.round(durMs / 45));
           var t = 0;
           function tick() {
             if (t >= ticks) { ch.textContent = final; return; }
@@ -824,9 +1165,11 @@
 
     // ---- loop ----
     var loopTimer = null;
+    // replay, then wait for the whole title → subtitle → paragraph sequence plus a pause
+    function loopTick() { replay(); loopTimer = setTimeout(loopTick, sequenceEnd() + 1200); }
     document.getElementById("loop").addEventListener("change", function (e) {
-      if (e.target.checked) { loopTimer = setInterval(replay, 2600); }
-      else { clearInterval(loopTimer); loopTimer = null; }
+      clearTimeout(loopTimer); loopTimer = null;
+      if (e.target.checked) loopTick();
     });
     document.getElementById("replay").addEventListener("click", replay);
 
@@ -838,18 +1181,29 @@
       var scoped = s.css(".hero__title", c);
       // pretty-ish: newline after each } for readability
       var css = scoped.replace(/}/g, "}\n").trim();
-      var full = "/* " + s.label + " — hero title reveal */\n" + css +
-        "\n@media (prefers-reduced-motion: reduce){\n" +
-        "  .hero__title .ch{animation:none;opacity:1;filter:none;transform:none;clip-path:none}\n}";
+      var full = "/* " + s.label + " — hero title reveal */\n" + css;
+      if (sub.on) {
+        full += "\n\n/* Subtitle: " + subStyle().label + ", starts " + subVals().delay + "ms in */\n" +
+          subCss(".hero__subtitle").replace(/}/g, "}\n").trim();
+      }
+      if (bio.on) {
+        full += "\n\n/* Paragraph: soft fade, starts " + bioDelay() + "ms in */\n" +
+          bioCss(".hero__bio", "hero-bio-in").replace(/}/g, "}\n").trim();
+      }
+      full += "\n@media (prefers-reduced-motion: reduce){\n" +
+        "  .hero__title .ch" + (sub.on ? ", .hero__subtitle .ch" : "") + (bio.on ? ", .hero__bio" : "") +
+        "{animation:none;opacity:1;filter:none;transform:none;clip-path:none}\n}";
       document.getElementById("outCss").textContent = full;
 
       // HTML snippet reflecting current text + order
-      document.getElementById("outHtml").textContent = buildHtmlSnippet();
+      document.getElementById("outHtml").textContent = buildHtmlSnippet() +
+        (sub.on ? "\n\n" + buildSubSnippet() : "");
 
       var hint = document.getElementById("outHint");
-      if (s.js) hint.textContent = "This style needs the small JS driver from motion-playground.html (the runJS() branch) in addition to the CSS above.";
-      else if (s.whole) hint.textContent = "Whole-word effect — no per-letter split needed; the CSS targets .hero__title itself.";
-      else hint.textContent = "Letters are pre-split so one keyframe staggers them — no JS, no flash of unstyled text.";
+      var bioNote = bio.on ? " The paragraph needs no HTML change: its CSS targets the existing .hero__bio block." : "";
+      if (s.js || (sub.on && subStyle().js)) hint.textContent = "This needs the small JS driver from motion-playground.html (the runJS() branch) in addition to the CSS above." + bioNote;
+      else if (s.whole) hint.textContent = "Whole-word effect on the title: no per-letter split needed; the CSS targets .hero__title itself." + bioNote;
+      else hint.textContent = "Letters are pre-split so one keyframe staggers them: no JS, no flash of unstyled text." + bioNote;
     }
 
     function buildHtmlSnippet() {
@@ -867,6 +1221,97 @@
       return html + "</h1>";
     }
 
+    function buildSubSnippet() {
+      if (subStyle().whole) return '<p class="hero__subtitle">' + esc(sub.text) + "</p>";
+      // innerHTML of the live subtitle already has the right spans and --i values
+      return '<p class="hero__subtitle" aria-label="' + esc(sub.text) + '">' + subhead.innerHTML + "</p>";
+    }
+
+    // ---- subtitle controls ----
+    var subOn = document.getElementById("subOn");
+    var subCtrls = document.getElementById("subCtrls");
+    var subGap = document.getElementById("subGap");
+    var subStep = document.getElementById("subStep");
+    var subStyleSel = document.getElementById("subStyle");
+    var subDur = document.getElementById("subDur");
+    subStyleSel.innerHTML = '<option value="same">Same as title</option>' +
+      Object.keys(STYLES).map(function (id) { return '<option value="' + id + '">' + STYLES[id].label + "</option>"; }).join("");
+
+    function subReadouts() {
+      document.getElementById("subGapOut").textContent = (sub.gap > 0 ? "+" : "") + sub.gap + "ms";
+      document.getElementById("subStepOut").textContent = sub.step + "ms";
+      document.getElementById("subDurOut").textContent = sub.dur + "ms";
+      document.getElementById("subStepWrap").hidden = sub.split === "line";
+      document.getElementById("subDurWrap").hidden = sub.style === "same" || !("dur" in STYLES[sub.style].defaults);
+    }
+    // push the sub / bio state into every control (used by presets and init)
+    function syncSubBioUI() {
+      subOn.checked = sub.on; subCtrls.hidden = !sub.on;
+      subStyleSel.value = sub.style;
+      document.getElementById("subText").value = sub.text;
+      document.getElementById("subSplit").value = sub.split;
+      subGap.value = sub.gap; subStep.value = sub.step; subDur.value = sub.dur;
+      bioOn.checked = bio.on; bioCtrls.hidden = !bio.on;
+      bioDur.value = bio.dur; bioLift.value = bio.lift; bioGap.value = bio.gap;
+      subReadouts(); bioReadouts();
+    }
+    subStyleSel.addEventListener("change", function () {
+      sub.style = subStyleSel.value;
+      if (sub.style !== "same" && STYLES[sub.style].defaults.dur) { sub.dur = STYLES[sub.style].defaults.dur; subDur.value = sub.dur; }
+      subReadouts(); render(true);
+    });
+    subDur.addEventListener("input", function () { sub.dur = parseFloat(subDur.value); subReadouts(); render(true); });
+
+    // ---- paragraph controls ----
+    var bioOn = document.getElementById("bioOn");
+    var bioCtrls = document.getElementById("bioCtrls");
+    var bioDur = document.getElementById("bioDur");
+    var bioLift = document.getElementById("bioLift");
+    var bioGap = document.getElementById("bioGap");
+    function bioReadouts() {
+      document.getElementById("bioDurOut").textContent = bio.dur + "ms";
+      document.getElementById("bioLiftOut").textContent = bio.lift + "px";
+      document.getElementById("bioGapOut").textContent = (bio.gap > 0 ? "+" : "") + bio.gap + "ms";
+    }
+    bioOn.addEventListener("change", function () { bio.on = bioOn.checked; bioCtrls.hidden = !bio.on; render(true); });
+    bioDur.addEventListener("input", function () { bio.dur = parseFloat(bioDur.value); bioReadouts(); render(true); });
+    bioLift.addEventListener("input", function () { bio.lift = parseFloat(bioLift.value); bioReadouts(); render(true); });
+    bioGap.addEventListener("input", function () { bio.gap = parseFloat(bioGap.value); bioReadouts(); render(true); });
+
+    // ---- presets ----
+    var PRESETS = {
+      header: function () {
+        // tuned to ~2.5s end to end: name 0–0.82s, subtitle 0.6–2.17s, paragraph 1.8–2.5s
+        Object.assign(sub, { on: true, style: "breeze", dur: 900, split: "ch", step: 12, gap: -220 });
+        Object.assign(bio, { on: true, dur: 700, lift: 4, gap: -372 });
+        selectStyle("fade");
+        Object.assign(vals, { dur: 520, step: 30 });
+        knobEls.dur.value = 520; writeReadout(knobEls.dur);
+        knobEls.step.value = 30; writeReadout(knobEls.step);
+      },
+      site: function () {
+        Object.assign(sub, { on: false, style: "same" });
+        Object.assign(bio, { on: false });
+        selectStyle("wave");
+      }
+    };
+    function applyPreset(name) { PRESETS[name](); syncSubBioUI(); render(false); }
+    document.querySelectorAll("[data-preset]").forEach(function (b) {
+      b.addEventListener("click", function () { applyPreset(b.dataset.preset); });
+    });
+    subOn.addEventListener("change", function () {
+      sub.on = subOn.checked; subCtrls.hidden = !sub.on; render(true);
+    });
+    document.getElementById("subText").addEventListener("input", function (e) {
+      sub.text = e.target.value || " "; render(true);
+    });
+    document.getElementById("subSplit").addEventListener("change", function (e) {
+      sub.split = e.target.value; subReadouts(); render(true);
+    });
+    subGap.addEventListener("input", function () { sub.gap = parseFloat(subGap.value); subReadouts(); render(true); });
+    subStep.addEventListener("input", function () { sub.step = parseFloat(subStep.value); subReadouts(); render(true); });
+    subReadouts();
+
     document.querySelectorAll("[data-copy]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var id = btn.dataset.copy === "css" ? "outCss" : "outHtml";
@@ -883,7 +1328,7 @@
     // ---- init ----
     applySize();
     knobEls.size.value = state.size;
-    selectStyle("wave");
+    applyPreset("header");
   })();
   </script>
 
@@ -1033,17 +1478,20 @@
     });
 
     // ---- mode switching ----
-    var TAGS = { text: "text reveal playground", stack: "sticky-stack playground" };
+    var TAGS = { text: "text reveal playground", section: "section reveal playground", stack: "sticky-stack playground" };
     var built = false;
     function setMode(mode) {
       document.querySelectorAll("#modes button").forEach(function (b) {
         b.classList.toggle("is-active", b.dataset.mode === mode);
       });
       document.getElementById("stageText").hidden = mode !== "text";
+      document.getElementById("stageSection").hidden = mode !== "section";
       document.getElementById("stageStack").hidden = mode !== "stack";
       document.getElementById("ctrlText").hidden = mode !== "text";
+      document.getElementById("ctrlSection").hidden = mode !== "section";
       document.getElementById("ctrlStack").hidden = mode !== "stack";
       document.getElementById("modeTag").textContent = TAGS[mode];
+      window.dispatchEvent(new CustomEvent("mp:mode", { detail: mode }));
       if (mode === "stack" && !built) {
         buildPanels(); applyVars(); writeAllReadouts(); updateExport();
         built = true;
@@ -1051,6 +1499,287 @@
     }
     document.querySelectorAll("#modes button").forEach(function (b) {
       b.addEventListener("click", function () { setMode(b.dataset.mode); });
+    });
+  })();
+  </script>
+
+  <!-- ===================== SECTION-REVEAL PLAYGROUND ===================== -->
+  <script>
+  (function () {
+    "use strict";
+
+    var EASES = {
+      site:   "cubic-bezier(.22,.61,.36,1)",
+      smooth: "cubic-bezier(0.22, 1, 0.36, 1)",
+      snappy: "cubic-bezier(0.16, 1, 0.3, 1)",
+      gentle: "cubic-bezier(0.33, 1, 0.68, 1)",
+      inout:  "cubic-bezier(0.65, 0, 0.35, 1)",
+      linear: "linear"
+    };
+
+    // The Breeze mask: a soft black→clear gradient 3× the element's width.
+    // Sliding it from 100% to 0% sweeps the soft edge left → right across the
+    // element, so it appears as if blown in, without moving.
+    function breezeMask(c) {
+      // The element covers a third of the mask, so the soft edge stays inside 33.4–66.6%:
+      // fully clear at the start, fully shown at the end. Softness 100 = edge as wide as the element.
+      var half = c.soft / 6;
+      var a = (50 - half).toFixed(1), b = (50 + half).toFixed(1);
+      var g = "linear-gradient(90deg,#000 " + a + "%,transparent " + b + "%)";
+      return "-webkit-mask-image:" + g + ";mask-image:" + g + ";" +
+        "-webkit-mask-size:300% 100%;mask-size:300% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;";
+    }
+
+    // Each style: which knobs it uses, defaults, and its from / to frames.
+    var SEC = {
+      rise: {
+        label: "Fade + rise", kind: "current site",
+        desc: "Fades in while rising a short distance. What the homepage does today (600ms, 28px).",
+        knobs: ["dur", "dist", "ease", "stagger", "threshold"],
+        defaults: { dur: 600, dist: 28, ease: "site", stagger: 0, threshold: 18 },
+        from: function (c) { return "opacity:0;transform:translateY(" + c.dist + "px)"; },
+        to: "opacity:1;transform:none"
+      },
+      breeze: {
+        label: "Breeze", kind: "still fade, sweeps across",
+        desc: "Nothing moves. A soft edge sweeps left to right across the section as it fades in, as if it were blown in. Edge softness sets how wide that soft edge is.",
+        knobs: ["dur", "soft", "blur", "ease", "stagger", "threshold"],
+        defaults: { dur: 1400, soft: 60, blur: 0, ease: "inout", stagger: 0, threshold: 18 },
+        mask: true,
+        from: function (c) {
+          return "opacity:0;-webkit-mask-position:100% 0;mask-position:100% 0" +
+            (c.blur ? ";filter:blur(" + c.blur + "px)" : "");
+        },
+        to: "opacity:1;-webkit-mask-position:0 0;mask-position:0 0;filter:blur(0)"
+      },
+      fade: {
+        label: "Still fade", kind: "opacity only",
+        desc: "A plain fade where it stands, with no movement or sweep. The quietest option.",
+        knobs: ["dur", "ease", "stagger", "threshold"],
+        defaults: { dur: 800, ease: "gentle", stagger: 0, threshold: 18 },
+        from: function () { return "opacity:0"; },
+        to: "opacity:1"
+      },
+      blur: {
+        label: "Blur in", kind: "defocus → sharp",
+        desc: "Comes into focus from a soft blur, with an optional small lift.",
+        knobs: ["dur", "dist", "blur", "ease", "stagger", "threshold"],
+        defaults: { dur: 800, dist: 10, blur: 10, ease: "smooth", stagger: 0, threshold: 18 },
+        from: function (c) { return "opacity:0;filter:blur(" + c.blur + "px);transform:translateY(" + c.dist + "px)"; },
+        to: "opacity:1;filter:blur(0);transform:none"
+      },
+      scale: {
+        label: "Scale up", kind: "grow + fade",
+        desc: "Grows slightly from smaller as it fades in. Feels like the content is settling toward you.",
+        knobs: ["dur", "scale", "ease", "stagger", "threshold"],
+        defaults: { dur: 700, scale: 0.95, ease: "smooth", stagger: 0, threshold: 18 },
+        from: function (c) { return "opacity:0;transform:scale(" + c.scale + ")"; },
+        to: "opacity:1;transform:none"
+      },
+      clip: {
+        label: "Curtain", kind: "wipe up",
+        desc: "No fade: the section is uncovered from the bottom up, rising slightly as it goes.",
+        knobs: ["dur", "dist", "ease", "stagger", "threshold"],
+        defaults: { dur: 900, dist: 16, ease: "smooth", stagger: 0, threshold: 18 },
+        from: function (c) { return "clip-path:inset(100% 0 0 0);transform:translateY(" + c.dist + "px)"; },
+        to: "clip-path:inset(0 0 0 0);transform:none"
+      }
+    };
+
+    var MOCK = [
+      { eyebrow: "User Interviews", title: "AI-assistant for<br />Research Project Creation", tile: "#D5E3B0",
+        desc: "Led design end-to-end as the sole designer of the squad, from research to shipped experience." },
+      { eyebrow: "User Interviews", title: "AI-powered Research Analysis", tile: "#A0B2CC",
+        desc: "Drove design and research for a 0-1 product line, growing feature adoption across 10+ launches." },
+      { eyebrow: "AstraZeneca", title: "Patient Care App", tile: "#DBD1BF",
+        desc: "Reimagined how patients with neuropathy log symptoms, exploring voice and touch input." },
+      { eyebrow: "Side project", title: "Memory Printer", tile: "#D5E3B0",
+        desc: "A small printer that turns shared memories into keepsakes." }
+    ];
+
+    var state = { style: "rise" };
+    var vals = {};
+    var scroll = document.getElementById("secScroll");
+    var cue = document.getElementById("secCue");
+    var repeat = document.getElementById("secRepeat");
+    var liveEl = document.createElement("style");
+    document.head.appendChild(liveEl);
+    var io = null, built = false;
+
+    function build() {
+      var html =
+        '<div class="mhero">' +
+          '<h3 class="mhero__title">I\'m Nathalia</h3>' +
+          '<p class="mhero__sub">Product Designer with 6+ years of experience designing end-to-end</p>' +
+          '<p class="mhero__note">Scroll down to see each section come in.</p>' +
+        "</div>";
+      MOCK.forEach(function (m) {
+        html += '<section class="msec">' +
+          '<p class="msec__eyebrow">' + m.eyebrow + "</p>" +
+          '<h3 class="msec__title">' + m.title + "</h3>" +
+          '<div class="msec__media" style="--tile:' + m.tile + '"><div class="msec__tile"></div><div class="msec__tile"></div></div>' +
+          '<p class="msec__desc">' + m.desc + "</p>" +
+        "</section>";
+      });
+      scroll.innerHTML = html;
+    }
+
+    // One generator for the live preview and the export.
+    function sectionCss(sel, c) {
+      var st = SEC[state.style];
+      var ease = EASES[c.ease] || EASES.site;
+      var target = c.stagger ? sel + " > *" : sel;
+      var shown  = c.stagger ? sel + ".is-visible > *" : sel + ".is-visible";
+      var out = "@keyframes section-reveal{from{" + st.from(c) + "}to{" + st.to + "}}\n" +
+        "/* hidden until it scrolls into view */\n" +
+        target + "{" + (st.mask ? breezeMask(c) : "") + st.from(c) + "}\n" +
+        shown + "{animation:section-reveal " + c.dur + "ms " + ease + " both}\n";
+      if (c.stagger) {
+        for (var i = 2; i <= 6; i++) {
+          out += sel + ".is-visible > :nth-child(" + i + "){animation-delay:" + ((i - 1) * c.stagger) + "ms}\n";
+        }
+      }
+      return out;
+    }
+
+    function exportCss() {
+      var st = SEC[state.style], c = vals;
+      return "/* Section reveal: " + st.label + ". Replaces the .js .project and\n" +
+        "   .js .project.is-visible rules in index.html. */\n" +
+        sectionCss(".js .project", c) +
+        "@media (prefers-reduced-motion: reduce){\n" +
+        "  .js .project, .js .project > *{animation:none;opacity:1;transform:none;filter:none;clip-path:none;-webkit-mask-image:none;mask-image:none}\n}";
+    }
+
+    function render() {
+      liveEl.textContent = sectionCss("#secScroll .msec", vals);
+      document.getElementById("secOutCss").textContent = exportCss();
+      var th = (vals.threshold / 100).toFixed(2);
+      var total = vals.dur + (vals.stagger ? 3 * vals.stagger : 0);
+      document.getElementById("secHint").textContent =
+        "Also in index.html: set threshold: " + th + " in the section IntersectionObserver" +
+        (Math.abs(total - 600) > 150 ? ", and consider HL_START ≈ " + Math.round(total + 50) +
+          "ms so the number highlights start after the section has finished coming in" : "") + ".";
+      replayInPlace();
+    }
+
+    // Re-run the reveal for every section: hide all, then let the observer re-show what's in view.
+    function replayInPlace() {
+      if (!built) return;
+      var secs = scroll.querySelectorAll(".msec");
+      secs.forEach(function (el) { el.classList.remove("is-visible"); });
+      void scroll.offsetWidth;
+      observe();
+    }
+
+    function observe() {
+      if (io) io.disconnect();
+      io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) {
+            e.target.classList.add("is-visible");
+            if (!repeat.checked) io.unobserve(e.target);
+          } else if (repeat.checked && e.boundingClientRect.top > 0) {
+            // only re-hide when it leaves below, so scrolling back up past it doesn't replay
+            e.target.classList.remove("is-visible");
+          }
+        });
+      }, { root: scroll, threshold: vals.threshold / 100, rootMargin: "0px 0px -8% 0px" });
+      scroll.querySelectorAll(".msec").forEach(function (el) { io.observe(el); });
+    }
+
+    // ---- style picker ----
+    var stylesEl = document.getElementById("secStyles");
+    Object.keys(SEC).forEach(function (id) {
+      var st = SEC[id];
+      var b = document.createElement("button");
+      b.className = "style-btn"; b.type = "button"; b.dataset.secstyle = id;
+      b.innerHTML = '<span class="n">' + st.label + '</span><span class="k">' + st.kind + "</span>";
+      b.addEventListener("click", function () { select(id); });
+      stylesEl.appendChild(b);
+    });
+
+    // ---- knobs ----
+    var inputs = {};
+    document.querySelectorAll("[data-secvar]").forEach(function (input) {
+      var k = input.dataset.secvar;
+      inputs[k] = input;
+      input.addEventListener(input.tagName === "SELECT" ? "change" : "input", function () {
+        vals[k] = input.tagName === "SELECT" ? input.value : parseFloat(input.value);
+        readout(k);
+        render();
+      });
+    });
+    function readout(k) {
+      var wrap = document.querySelector('[data-secknob="' + k + '"]');
+      var out = wrap && wrap.querySelector("[data-secout]");
+      if (!out) return;
+      var v = vals[k];
+      out.textContent =
+        k === "dur" || k === "stagger" ? v + "ms" :
+        k === "dist" || k === "blur" ? v + "px" :
+        k === "scale" ? (+v).toFixed(2) + "×" :
+        k === "soft" || k === "threshold" ? v + "%" : "" + v;
+    }
+
+    function select(id) {
+      state.style = id;
+      var st = SEC[id];
+      vals = Object.assign({}, st.defaults);
+      document.querySelectorAll("[data-secstyle]").forEach(function (b) {
+        b.classList.toggle("is-active", b.dataset.secstyle === id);
+      });
+      document.getElementById("secDesc").textContent = st.desc;
+      document.querySelectorAll("[data-secknob]").forEach(function (wrap) {
+        var k = wrap.dataset.secknob, used = st.knobs.indexOf(k) !== -1;
+        wrap.hidden = !used;
+        if (used) { inputs[k].value = vals[k]; readout(k); }
+      });
+      render();
+      if (built) scroll.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // ---- stage controls ----
+    scroll.addEventListener("scroll", function () { cue.classList.toggle("gone", scroll.scrollTop > 8); });
+    document.getElementById("secReplay").addEventListener("click", function () {
+      scroll.scrollTo({ top: 0, behavior: "auto" });
+      replayInPlace();
+    });
+    repeat.addEventListener("change", replayInPlace);
+
+    document.querySelectorAll("[data-seccopy]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var text = document.getElementById(btn.dataset.seccopy).textContent;
+        navigator.clipboard && navigator.clipboard.writeText(text);
+        var old = btn.textContent; btn.textContent = "Copied ✓";
+        setTimeout(function () { btn.textContent = old; }, 1200);
+      });
+    });
+
+    // Build lazily the first time the mode is shown (the observer needs a visible root).
+    window.addEventListener("mp:mode", function (e) {
+      if (e.detail !== "section" || built) return;
+      build(); built = true; render();
+    });
+
+    select("rise");
+  })();
+  </script>
+
+  <!-- ===================== ACCENT FONT SWITCH ===================== -->
+  <script>
+  (function () {
+    var FONTS = {
+      tagada: '"Tagada", Georgia, serif',
+      gowun:  '"Gowun Batang", Georgia, serif',
+      gotu:   '"Gotu", Georgia, serif'
+    };
+    var btns = document.querySelectorAll("#fontsw button");
+    btns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        document.documentElement.style.setProperty("--font-accent", FONTS[btn.dataset.font]);
+        btns.forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+      });
     });
   })();
   </script>
