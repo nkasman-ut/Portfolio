@@ -213,7 +213,43 @@
     /* Only run on devices with a real pointer (desktop/laptop). Touch
        devices have no hover, and :hover can stick after a tap — so on
        phones/tablets the plain hyphen simply stays put. */
+    /* Idle "breathing" cue: every few seconds the two words drift apart a
+       hair, then squeeze together, the hyphen stretching and squishing
+       between them. Transforms only, so the rest of the line never reflows. */
+    .inbetween__in,
+    .inbetween__between { display: inline-block; }
+
+    @keyframes inbetween-in {
+      0%, 42%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-0.2em); }
+      29% { transform: translateX(0.05em); }
+    }
+    @keyframes inbetween-between {
+      0%, 42%, 100% { transform: translateX(0); }
+      15% { transform: translateX(0.2em); }
+      29% { transform: translateX(-0.05em); }
+    }
+    @keyframes inbetween-hyphen {
+      0%, 42%, 100% { transform: scaleX(1); }
+      15% { transform: scaleX(2.2); }
+      29% { transform: scaleX(0.75); }
+    }
+
     @media (hover: hover) and (pointer: fine) {
+      .inbetween__in,
+      .inbetween__between,
+      .inbetween__hyphen {
+        animation: 3s cubic-bezier(.45,0,.55,1) 1.6s infinite both;
+      }
+      .inbetween__in      { animation-name: inbetween-in; }
+      .inbetween__between { animation-name: inbetween-between; }
+      .inbetween__hyphen  { animation-name: inbetween-hyphen; }
+
+      /* Hover takes over: stop the breathing so the squiggle owns the gap */
+      .bio-thrive:hover .inbetween__in,
+      .bio-thrive:hover .inbetween__between,
+      .bio-thrive:hover .inbetween__hyphen { animation: none; }
+
       /* On hover anywhere in the paragraph: widen the slot,
          fade the hyphen, draw the squiggle */
       .bio-thrive:hover .inbetween__dash { width: 2.6em; }
@@ -233,6 +269,9 @@
       .bio-thrive:hover .inbetween__dash { width: 0.42em; }
       .inbetween__squiggle,
       .inbetween__squiggle path { transition: none; }
+      .inbetween__in,
+      .inbetween__between,
+      .inbetween__hyphen { animation: none; }
       .bio-thrive:hover .inbetween__hyphen { opacity: 1; }
       .bio-thrive:hover .inbetween__squiggle { opacity: 0; }
     }
@@ -880,7 +919,7 @@
     <p class="hero__subtitle" aria-label="Product Designer with 6+ years of experience designing end-to-end"><span aria-hidden="true"><span class="w"><span class="ch" style="--i:0">P</span><span class="ch" style="--i:1">r</span><span class="ch" style="--i:2">o</span><span class="ch" style="--i:3">d</span><span class="ch" style="--i:4">u</span><span class="ch" style="--i:5">c</span><span class="ch" style="--i:6">t</span></span> <span class="w"><span class="ch" style="--i:7">D</span><span class="ch" style="--i:8">e</span><span class="ch" style="--i:9">s</span><span class="ch" style="--i:10">i</span><span class="ch" style="--i:11">g</span><span class="ch" style="--i:12">n</span><span class="ch" style="--i:13">e</span><span class="ch" style="--i:14">r</span></span> <span class="w"><span class="ch" style="--i:15">w</span><span class="ch" style="--i:16">i</span><span class="ch" style="--i:17">t</span><span class="ch" style="--i:18">h</span></span> <span class="w"><span class="ch" style="--i:19">6</span><span class="ch" style="--i:20">+</span></span> <span class="w"><span class="ch" style="--i:21">y</span><span class="ch" style="--i:22">e</span><span class="ch" style="--i:23">a</span><span class="ch" style="--i:24">r</span><span class="ch" style="--i:25">s</span></span> <span class="w"><span class="ch" style="--i:26">o</span><span class="ch" style="--i:27">f</span></span> <span class="w"><span class="ch" style="--i:28">e</span><span class="ch" style="--i:29">x</span><span class="ch" style="--i:30">p</span><span class="ch" style="--i:31">e</span><span class="ch" style="--i:32">r</span><span class="ch" style="--i:33">i</span><span class="ch" style="--i:34">e</span><span class="ch" style="--i:35">n</span><span class="ch" style="--i:36">c</span><span class="ch" style="--i:37">e</span></span> <span class="w"><span class="ch" style="--i:38">d</span><span class="ch" style="--i:39">e</span><span class="ch" style="--i:40">s</span><span class="ch" style="--i:41">i</span><span class="ch" style="--i:42">g</span><span class="ch" style="--i:43">n</span><span class="ch" style="--i:44">i</span><span class="ch" style="--i:45">n</span><span class="ch" style="--i:46">g</span></span> <span class="w"><span class="ch" style="--i:47">e</span><span class="ch" style="--i:48">n</span><span class="ch" style="--i:49">d</span><span class="ch" style="--i:50">-</span><span class="ch" style="--i:51">t</span><span class="ch" style="--i:52">o</span><span class="ch" style="--i:53">-</span><span class="ch" style="--i:54">e</span><span class="ch" style="--i:55">n</span><span class="ch" style="--i:56">d</span></span></span></p>
     <div class="hero__bio">
       <p>Currently designing 0 to 1 products at <a href="https://www.userinterviews.com/" target="_blank" rel="noopener noreferrer">User Interviews</a>. (acquired by UserTesting). Previously at <a href="https://www.astrazeneca.com/" target="_blank" rel="noopener noreferrer">AstraZeneca</a>.</p>
-      <p class="bio-thrive">I thrive in the <span class="inbetween">in<span class="inbetween__dash" aria-hidden="true"><span class="inbetween__hyphen">-</span><svg class="inbetween__squiggle" viewBox="0 0 120 28" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path pathLength="1" d="M2 15 C 10 6, 16 6, 20 14 C 23 20, 18 24, 14 20 C 10 16, 16 9, 24 12 C 34 16, 40 4, 50 14 C 55 19, 62 19, 66 12 C 70 5, 78 5, 84 13 C 88 18, 94 20, 100 13 C 105 7, 112 8, 118 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>between</span> spaces—where ideas are still forming and close partnerships shape the strategy, direction, and outcome.</p>
+      <p class="bio-thrive">I do my best work in the <span class="inbetween"><span class="inbetween__in">in</span><span class="inbetween__dash" aria-hidden="true"><span class="inbetween__hyphen">-</span><svg class="inbetween__squiggle" viewBox="0 0 120 28" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path pathLength="1" d="M2 15 C 10 6, 16 6, 20 14 C 23 20, 18 24, 14 20 C 10 16, 16 9, 24 12 C 34 16, 40 4, 50 14 C 55 19, 62 19, 66 12 C 70 5, 78 5, 84 13 C 88 18, 94 20, 100 13 C 105 7, 112 8, 118 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="inbetween__between">between</span></span> spaces; where ideas are still forming and close partnerships shape the strategy, direction, and outcome.</p>
       <p class="bio-links"><a href="https://www.threads.com/@nattty.k" target="_blank" rel="noopener noreferrer">Threads</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="https://x.com/nksmn" target="_blank" rel="noopener noreferrer">Twitter/X</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="https://www.linkedin.com/in/natkasman/" target="_blank" rel="noopener noreferrer">LinkedIn</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="/resume" target="_blank" rel="noopener">Resume</a></p>
     </div>
   </header>
