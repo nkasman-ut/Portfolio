@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day 3 — Advent 2026</title>
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --surface: #EDE8DF;   /* what the book lies on; the shader's BG matches it */
+      --ink: #281910;       /* dark brown, the same as the printed ink */
+      --sans: "Plus Jakarta Sans", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { background: var(--surface); }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Scrolling through the track turns the pages; its height is set in the script from the page count */
+    .track { height: 100vh; }
+
+    /* The book is drawn into one canvas that fills the window */
+    #gl {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100vh;
+      display: block;
+    }
+
+    .top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1;
+      padding: 28px 36px;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 14px; font-weight: 500;
+      color: #413D38;
+    }
+    .top a { color: inherit; text-decoration: none; opacity: .7; }
+    .top a:hover { opacity: 1; }
+
+    .hint {
+      position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+      margin: 0;
+      font: 400 16px/1.2 Newsreader, Georgia, serif;   /* the same serif as the poem */
+      white-space: nowrap;
+      color: var(--ink); opacity: .85;
+      transition: opacity .5s ease;
+      pointer-events: none;
+    }
+
+    #gl.is-clickable { cursor: pointer; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <header class="top">
+    <a href="/advent-2026.html">← Advent 2026</a>
+    <span>Day 3 · The Gardener</span>
+  </header>
+
+  <main class="track">
+    <!-- What the canvas shows, for screen readers -->
+    <section class="sr-only">
+      <h1>The Gardener, by Mary Oliver: a green clothbound book whose translucent pages, interleaved with three drawings, lift one by one as you scroll</h1>
+    </section>
+  </main>
+  <p class="hint" id="hint">Click to open</p>
+
+  <script>
+  (() => {
+    const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+    /* ================= Settings ================= */
+    const GAP   = 6;    // blur of what's beneath a translucent (vellum) page lying flat (css px)
+    const MILK  = .44;  // how much white the vellum adds
+    const GRAIN = .5;   // fibre + tooth strength
+    const STEP  = 500;  // px of scroll to lift one page all the way
+    const REST  = 150;  // px of scroll after each turn where nothing moves, so you land on the new page
+    const SETTLE_DELAY = 500;   // ms of stillness before a half-lifted page lets go
+    const BLUR_LEVELS = [0, GAP, 18, 48];  // css px
+
+    /* ================= The book, top to bottom =================
+       Every sheet is bound along the top edge of the window and turns up out of view.
+       paint(ctx, { w, h, px }): draw the sheet's content in texture pixels
+         (w × h is the whole window; px = texture pixels per CSS pixel).
+         vellum: what you draw is printed in ink (only its alpha is used)
+         paper:  drawn in full colour over the blank paper */
+    const PAPER_HEX = "#F4F1EA", PAPER_RGB = [.957, .945, .918];
+
+    /* Type settings. size: scale on the fitted type size · pos[n]: where passage n sits, as
+       fractions of the window: x = the text's centre across, y = the block's centre down */
+    const TYPE = { size: .73, pos: [{ x: .37, y: .485 }, { x: .29, y: .64 }, { x: .28, y: .72 }] };
+
+    // A passage set as a column. "" between lines leaves a stanza gap;
+    // a line too long for the column wraps with a hanging indent.
+    let passageCount = 0;
+    function passage(lines) {
+      const n = passageCount++;
+      return async (ctx, { w, h, px }) => {
+        const fs = Math.max(20, Math.min(40, w / px * .03, h / px * .045)) * px * TYPE.size;
+        inkUnit = fs / 36;   // the ink is tuned at 36px type; it scales with the type
+        const font = `400 ${fs}px Newsreader, Georgia, serif`;
+        await document.fonts.load(font).catch(() => {});
+        ctx.font = font;
+        ctx.fillStyle = "#000";
+        ctx.textBaseline = "alphabetic";
+        try { ctx.letterSpacing = `${-0.005 * fs}px`; } catch {}
+
+        const lead = fs * 1.36, stanza = fs * .7, indent = fs * 1.4;
+        const colW = Math.min(w - 72 * px, fs * 24);
+        const rows = [];
+        let gapNext = 0;
+        for (const line of lines) {
+          if (line === "") { gapNext = stanza; continue; }
+          let cur = "", wrapped = false;
+          for (const word of line.split(" ")) {
+            const test = cur ? cur + " " + word : word;
+            const room = colW - (wrapped ? indent : 0);
+            if (cur && ctx.measureText(test).width > room) {
+              rows.push({ text: cur, x: wrapped ? indent : 0, gap: gapNext }); gapNext = 0;
+              cur = word; wrapped = true;
+            } else cur = test;
+          }
+          rows.push({ text: cur, x: wrapped ? indent : 0, gap: gapNext }); gapNext = 0;
+        }
+        const total = rows.reduce((n, r) => n + r.gap + lead, 0);
+        // position by the text itself (its widest line), not the column it was set in
+        const blockW = Math.max(...rows.map(r => r.x + ctx.measureText(r.text).width));
+        const pos = TYPE.pos[n], margin = 24 * px;
+        const x0 = Math.max(margin, Math.min(w - blockW - margin, pos.x * w - blockW / 2));
+        let y = Math.max(margin, Math.min(h - total - margin, pos.y * h - total / 2));
+        for (const r of rows) { y += r.gap; ctx.fillText(r.text, x0 + r.x, y + fs * .95); y += lead; }
+      };
+    }
+
+    /* Turn clean vector type into ink on paper: it spreads a little into the surface,
+       its edges go ragged along the fibres, and it doesn't lay down perfectly evenly.
+       spread: bleed into the surface · weight: lower is thinner · rough: ragged edges ·
+       uneven: blotchy coverage and missed specks · soft: a last blur */
+    const INK = { spread: .35, weight: -.75, rough: .4, uneven: .21, soft: .3 };
+
+    let inkUnit = 1;   // texture px per "ink px": set from the type size when a passage is painted
+    const noiseCache = new Map();
+    function inkNoise(w, h, px) {
+      const key = `${w}x${h}@${px.toFixed(3)}`;
+      if (noiseCache.has(key)) return noiseCache.get(key);
+      // random grey at a given grain size, smoothed up to full size
+      function grain(cell) {
+        const gw = Math.max(2, Math.round(w / cell)), gh = Math.max(2, Math.round(h / cell));
+        const g = mk(gw, gh), gx = g.getContext("2d"), id = gx.createImageData(gw, gh);
+        for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; }
+        gx.putImageData(id, 0, 0);
+        const out = mk(w, h), ox = out.getContext("2d", { willReadFrequently: true });
+        ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = "high";
+        ox.drawImage(g, 0, 0, w, h);
+        return ox.getImageData(0, 0, w, h).data;
+      }
+      const speck = new Float32Array(w * h);
+      for (let i = 0; i < speck.length; i++) speck[i] = Math.random();
+      const n = { fibre: grain(1.6 * px), mottle: grain(46 * px), speck };
+      noiseCache.clear(); noiseCache.set(key, n);
+      return n;
+    }
+
+    function printInk(ctx, w, h, ink = INK) {
+      const px = inkUnit;                                 // measure the ink against the type, not the screen
+      const { fibre, mottle, speck } = inkNoise(w, h, px);
+
+      // spread: the type, blurred into the paper
+      const spread = mk(w, h), sx = spread.getContext("2d", { willReadFrequently: true });
+      if (typeof sx.filter === "string" && ink.spread > 0) sx.filter = `blur(${ink.spread * px}px)`;
+      sx.drawImage(ctx.canvas, 0, 0);
+      const A = sx.getImageData(0, 0, w, h).data;
+
+      const lo = .52 - ink.weight * .22 - .22;            // where the ink edge falls: lower = heavier
+      const speckP = ink.uneven * .075;
+      const out = ctx.getImageData(0, 0, w, h), o = out.data;
+      for (let i = 3, p = 0; i < o.length; i += 4, p++) {
+        const a = A[i] / 255;
+        if (a <= 0) { o[i] = 0; continue; }
+        // thresholding the spread type against fibre noise roughens the outline
+        const v = a + (fibre[i - 3] / 255 - .5) * ink.rough;
+        let e = Math.min(1, Math.max(0, (v - lo) / .44));
+        e = e * e * (3 - 2 * e);
+        let d = .96 - ink.uneven + ink.uneven * (mottle[i - 3] / 255);   // ink density
+        if (speck[p] < speckP) d *= .55;                                // the odd spot where it didn't take
+        o[i] = Math.round(255 * e * d);
+      }
+      ctx.putImageData(out, 0, 0);
+
+      // a last breath of softness: ink sits in the surface, not on top of it
+      if (ink.soft > 0) {
+        const soft = mk(w, h), fx = soft.getContext("2d");
+        if (typeof fx.filter === "string") fx.filter = `blur(${ink.soft * px}px)`;
+        fx.drawImage(ctx.canvas, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(soft, 0, 0);
+      }
+    }
+
+    // A drawing set in the middle of the paper. Its own paper tone is balanced to white first,
+    // then it's multiplied onto the sheet, so its background disappears into this paper.
+    function whitened(image) {
+      const W = image.naturalWidth, Hh = image.naturalHeight;
+      const c = mk(W, Hh), x = c.getContext("2d", { willReadFrequently: true });
+      x.drawImage(image, 0, 0);
+      const d = x.getImageData(0, 0, W, Hh), px = d.data;
+      // the drawing's paper: the most common light tone in the picture
+      // (not its border, which can be whiter or greyer than the paper itself)
+      const bins = new Float64Array(256 * 4);
+      for (let o = 0; o < px.length; o += 8) {
+        const L = Math.round(.299 * px[o] + .587 * px[o + 1] + .114 * px[o + 2]);
+        if (L < 170) continue;
+        bins[L * 4]++; bins[L * 4 + 1] += px[o]; bins[L * 4 + 2] += px[o + 1]; bins[L * 4 + 3] += px[o + 2];
+      }
+      let mode = 255, best = -1;
+      for (let L = 170; L < 256; L++) {
+        let n = 0; for (let t = -1; t <= 1; t++) n += bins[Math.min(255, Math.max(0, L + t)) * 4];
+        if (n > best) { best = n; mode = L; }
+      }
+      let cnt = 0; const sum = [0, 0, 0];
+      for (let L = Math.max(0, mode - 2); L <= Math.min(255, mode + 2); L++) {
+        cnt += bins[L * 4]; for (let k = 0; k < 3; k++) sum[k] += bins[L * 4 + 1 + k];
+      }
+      const bg = sum.map(v => v / Math.max(cnt, 1) * .995);
+      const g = bg.map(v => 255 / Math.max(v, 1));
+      // and its outer edge fades into the paper, so no square edge is left behind
+      const feather = W * .05;
+      for (let j = 0, o = 0; j < Hh; j++) {
+        for (let i = 0; i < W; i++, o += 4) {
+          const e = Math.min(1, Math.min(i, j, W - 1 - i, Hh - 1 - j) / feather);
+          const f = e * e * (3 - 2 * e);
+          for (let k = 0; k < 3; k++) px[o + k] = 255 - (255 - Math.min(255, px[o + k] * g[k])) * f;
+        }
+      }
+      x.putImageData(d, 0, 0);
+      return c;
+    }
+
+    // where the drawing actually sits in the picture: the box around its marks
+    function inkBox(c) {
+      const W = c.width, Hh = c.height;
+      const px = c.getContext("2d").getImageData(0, 0, W, Hh).data;
+      let x0 = W, y0 = Hh, x1 = 0, y1 = 0;
+      for (let j = 0; j < Hh; j += 2) for (let i = 0; i < W; i += 2) {
+        const o = (j * W + i) * 4;
+        if (255 - Math.min(px[o], px[o + 1], px[o + 2]) > 40) {
+          if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j;
+        }
+      }
+      return x1 > x0 ? { cx: (x0 + x1) / 2 / W, cy: (y0 + y1) / 2 / Hh } : { cx: .5, cy: .5 };
+    }
+
+    // scale: size relative to the default fit; centre: move the drawing itself to the middle of the page
+    function picture(src, scale = 1, { centre = false } = {}) {
+      let img = null, box = { cx: .5, cy: .5 };
+      return async (ctx, { w, h }) => {
+        if (!img) {
+          const raw = new Image();
+          raw.src = src;
+          await raw.decode();
+          img = whitened(raw);
+          if (centre) box = inkBox(img);
+        }
+        const side = Math.min(w * .9, h * .84) * scale;
+        ctx.globalCompositeOperation = "multiply";
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, w / 2 - side * box.cx, h / 2 - side * box.cy, side, side);
+        ctx.globalCompositeOperation = "source-over";
+      };
+    }
+
+    /* ================= The cover ================= */
+    // cloth over board outside, a plain endpaper inside
+    const COVER_RGB = [27, 54, 42], ENDPAPER = [.929, .902, .847];   // deep green cloth (#1B362A), cream endpaper
+
+    /* The cloth's look. size: how coarse the weave is (1 = 520 threads across the cover; 2 =
+       threads twice as thick) · strength: how strongly the weave, thread shades and mottle show
+       (0 = smooth, flat cloth) · wear: how rubbed the edges and corners are (0 = new) */
+    const CLOTH = { size: .4, strength: .75, wear: 1.75 };
+
+    // the title, stamped in gold foil: from shadowed to catching the light
+    const GOLD_LO = [118, 86, 38], GOLD_HI = [236, 204, 132];
+    const TITLE = "The Gardener", AUTHOR = "Mary Oliver";
+
+    /* The closed book's drop shadow. strength: darkness · distance: how far it falls from the
+       book (page widths) · angle: which way, in degrees (90 = straight down) · blur: how soft
+       (page widths) · edge: the thin line right under it */
+    const SHADOW = { strength: .38, distance: .015, angle: 99, blur: .021, edge: .19 };
+
+    /* Bookcloth, woven and made by hand (well, by noise): a plain weave of rounded threads,
+       each thread its own shade, with slubs (thick, lighter runs), a little fuzz, a slow
+       mottle across the dye, the cloth stretched over the board's rounded edge, and the
+       edges and corners rubbed paler where hands have held it. Lit from the upper left. */
+    function seeded(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    function vnoise(x, y, seed) {
+      const h = (a, b) => { let n = Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(seed, 1442695041);
+        n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+      const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = h(xi, yi), b = h(xi + 1, yi), c = h(xi, yi + 1), d = h(xi + 1, yi + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+    }
+    const fbm2 = (x, y, seed) => vnoise(x, y, seed) * .55 + vnoise(x * 2.1, y * 2.1, seed + 1) * .3 + vnoise(x * 4.3, y * 4.3, seed + 2) * .15;
+
+    function bookcloth(CW, CH, H) {
+      const N = Math.round(520 / CLOTH.size);          // threads across the cover
+      const sx = CW / N, sy = CH / (N * H);            // texture px per thread, across and down
+      const NW = N + 2, NF = Math.ceil(N * H) + 2;
+      const rnd = seeded(7);
+      // thread shades: neighbouring threads come from the same batch of yarn, so shades drift in bands
+      const warpTone = Float32Array.from({ length: NW }, (_, n) => fbm2(n * .09, 0, 41) * .7 + rnd() * .3);
+      const weftTone = Float32Array.from({ length: NF }, (_, n) => fbm2(0, n * .09, 43) * .7 + rnd() * .3);
+      const warpW = Float32Array.from({ length: NW }, () => .8 + .4 * rnd()), weftW = Float32Array.from({ length: NF }, () => .8 + .4 * rnd());
+
+      // 1. height and tone of the weave at every texel
+      const ht = new Float32Array(CW * CH), tone = new Float32Array(CW * CH);
+      for (let j = 0; j < CH; j++) {
+        const yy = j / CH * H;
+        for (let i = 0; i < CW; i++) {
+          // the threads aren't ruled lines: they wander a little as the cloth was stretched and glued
+          const xx = i / CW;
+          const u = i / sx + (vnoise(xx * 3, yy * 9, 51) - .5) * 1.6;
+          const v = j / sy + (vnoise(xx * 9, yy * 3, 52) - .5) * 1.6;
+          const ci = Math.max(0, Math.floor(u)), fu = u - Math.floor(u);
+          const cj = Math.max(0, Math.floor(v)), fv = v - Math.floor(v);
+          const warpUp = ((ci + cj) & 1) === 0;
+          // slubs: along a thread, runs where it swells and catches more light
+          const slubW = Math.max(0, vnoise(ci * 7.3, v * .03, 11) - .6) * 2.5;
+          const slubF = Math.max(0, vnoise(u * .03, cj * 7.3, 12) - .6) * 2.5;
+          const wa = Math.min(1, warpW[ci] + slubW * .5), wf = Math.min(1, weftW[cj] + slubF * .5);
+          const pw = Math.max(0, Math.cos((fu - .5) * Math.PI / wa)), pf = Math.max(0, Math.cos((fv - .5) * Math.PI / wf));
+          let h, t;
+          if (warpUp) { h = pw * (.62 + .38 * Math.sin(Math.PI * fv)); t = warpTone[ci] + slubW; }
+          else        { h = pf * (.62 + .38 * Math.sin(Math.PI * fu)); t = weftTone[cj] + slubF; }
+          const o = j * CW + i;
+          ht[o] = h; tone[o] = t;
+        }
+      }
+
+      // the title, as a mask: where the die presses foil into the cloth
+      const foil = coverTitle(CW, CH, H);
+
+      // 2. light it, dye it, wear it, stamp it
+      const c = mk(CW, CH), x = c.getContext("2d");
+      const img = x.createImageData(CW, CH), px = img.data;
+      const fuzzR = seeded(3);
+      for (let j = 0; j < CH; j++) {
+        for (let i = 0; i < CW; i++) {
+          const o = j * CW + i;
+          const hl = ht[o - (i > 0 ? 1 : 0) - (j > 0 ? CW : 0)], hr = ht[o + (i < CW - 1 ? 1 : 0) + (j < CH - 1 ? CW : 0)];
+          const shade = (hl - hr) * .9;                          // faces turned to the upper left catch light
+          let k = .86 + .18 * ht[o] + shade * .22;               // the hollows between threads sit in shadow
+          k *= 1 + (tone[o] - .5) * .26;                         // no two threads quite the same
+          k *= 1 + (fuzzR() - .5) * .07;                         // fibres standing up
+          const pxu = i / CW, pyu = j / CH * H;                  // position in page widths
+          k *= 1 + (fbm2(pxu * 5, pyu * 5, 21) - .5) * .12;      // the dye's slow mottle
+          k = .95 + (k - .95) * CLOTH.strength;                  // how much of all that shows
+
+          // the board's rounded edge, with the cloth pulled over it
+          const dx = Math.min(pxu, 1 - pxu), dy = Math.min(pyu, H - pyu), de = Math.min(dx, dy);
+          const bev = .006;
+          if (de < bev) {
+            const b = 1 - de / bev, b2 = b * b;
+            const lit = (dx < dy ? (pxu < .5 ? 1 : -1) : (pyu < H / 2 ? 1 : -1));   // top/left edges face the light
+            k *= 1 + b2 * (lit > 0 ? .22 : -.38);
+          }
+          // rubbed: edges and especially corners go paler and greyer, unevenly
+          let wear = 0;
+          const reach = .6 + .4 * CLOTH.wear;                    // heavier wear reaches further in
+          if (CLOTH.wear > 0 && de < .05 * reach) {
+            const corner = Math.max(0, 1 - Math.hypot(dx, dy) / (.05 * reach));
+            wear = Math.max(0, 1 - de / (.012 * reach)) * .55 + corner * corner * .9;
+            wear *= .35 + .9 * fbm2(pxu * 40, pyu * 40, 31);
+            wear = Math.min(.85, wear * .275 * CLOTH.wear);
+          }
+
+          // the die presses in: inside a letter, the wall nearer the light falls into shadow
+          // and the far wall catches it
+          const m = foil[o];
+          const nb = 3, a0 = foil[Math.max(0, o - nb - nb * CW)], a1 = foil[Math.min(foil.length - 1, o + nb + nb * CW)];
+          const deboss = a1 - a0;                                // > 0 just inside the top-left edge of a stroke
+          k *= 1 - deboss * .28;
+
+          let r = COVER_RGB[0] * k, g = COVER_RGB[1] * k, b = COVER_RGB[2] * k;
+          r += (92 - r) * wear; g += (104 - g) * wear; b += (94 - b) * wear;
+
+          if (m > 0) {
+            // gold foil: a mirror for the weave beneath it, so the threads flash and darken;
+            // a broad sheen across the lettering; and it doesn't quite take in the deepest hollows
+            let t = .52 + ((ht[o] - .6) * .55 + shade * 1.6) * Math.min(1.5, CLOTH.strength) + (.55 - pxu * .6 - pyu * .5) * .35
+                  + (fbm2(pxu * 26, pyu * 26, 61) - .5) * .3 - deboss * .5;
+            t = Math.min(1, Math.max(0, t));
+            const fr = GOLD_LO[0] + (GOLD_HI[0] - GOLD_LO[0]) * t,
+                  fg = GOLD_LO[1] + (GOLD_HI[1] - GOLD_LO[1]) * t,
+                  fb = GOLD_LO[2] + (GOLD_HI[2] - GOLD_LO[2]) * t;
+            const take = Math.min(1, Math.max(0, .5 + ht[o] * .8 + (vnoise(i * .4, j * .4, 62) - .5) * .5));
+            const cov = m * take * (1 - wear);
+            r += (fr - r) * cov; g += (fg - g) * cov; b += (fb - b) * cov;
+          }
+          const p = o * 4;
+          px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255;
+        }
+      }
+      x.putImageData(img, 0, 0);
+      return c;
+    }
+
+    // the cover's lettering, as coverage 0..1 per texel (the texture's texels aren't square,
+    // so the type is set in page widths and squeezed to match)
+    function coverTitle(CW, CH, H) {
+      const c = mk(CW, CH), x = c.getContext("2d", { willReadFrequently: true });
+      x.setTransform(1, 0, 0, (CH / H) / CW, 0, 0);               // 1 unit across = 1 unit down
+      const W = CW;                                              // page width in these units
+      const ft = W * Math.min(.051005, .07084 * H), fa = ft * .48; // title and author sizes
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "alphabetic";
+      x.font = `400 ${ft}px Newsreader, Georgia, serif`;          // the title upright, the author in italics
+      try { x.letterSpacing = `${-.01 * ft}px`; } catch {}
+      const cy = H * W * .5;
+      x.fillText(TITLE, W / 2, cy - ft * .05);
+      x.font = `italic 400 ${fa}px Newsreader, Georgia, serif`;
+      try { x.letterSpacing = `${.04 * fa}px`; } catch {}
+      x.fillText(AUTHOR, W / 2, cy + ft * .95);
+      const d = x.getImageData(0, 0, CW, CH).data, m = new Float32Array(CW * CH);
+      for (let o = 0; o < m.length; o++) m[o] = d[o * 4 + 3] / 255;
+      return m;
+    }
+
+    /* ================= The pages ================= */
+    const SHEETS = [
+      { type: "cover" },                      // opened and closed by clicking, not by scroll
+      { type: "vellum", paint: passage([      // vellum 1
+          "Have I lived enough?", "",
+          "Have I loved enough?", "",
+          "Have I considered Right Action enough, have I come to any conclusion?", "",
+          "Have I experienced happiness with sufficient gratitude?", "",
+          "Have I endured loneliness with grace?",
+        ]) },
+      { type: "paper",  paint: picture("day-03/paper-1.webp", .8, { centre: true }) },   // paper 1: woman in profile, 20% smaller, drawing centred
+      { type: "vellum", paint: passage([      // vellum 2
+          "I say this, or perhaps I\u2019m just thinking it.",
+          "Actually I probably think too much.",
+        ]) },
+      { type: "paper",  paint: picture("day-03/paper-2.webp") },   // paper 2: the window
+      { type: "vellum", paint: passage([      // vellum 3
+          "Then I step out into the garden,", "",
+          "where the gardener, who is said to be a simple man,", "",
+          "is tending his children, the roses.",
+        ]) },
+      { type: "paper",  paint: picture("day-03/paper-3.webp") },   // paper 3: the gardener (the last page; it stays down)
+    ];
+    const LIFTS = SHEETS.length - 1;          // every sheet but the last turns (the cover included)
+    const SCROLL_LIFTS = LIFTS - 1;           // ...and all but the cover by scrolling
+    document.querySelector(".track").style.height = `calc(100vh + ${STEP * SCROLL_LIFTS + REST * (SCROLL_LIFTS - 1)}px)`;
+
+    /* The window is the page: x 0..1, y 0..H (H = height / width), y down. */
+    let H = 1;
+
+    /* ================= WebGL ================= */
+    const canvas = document.getElementById("gl");
+    const gl = canvas.getContext("webgl", { premultipliedAlpha: true, antialias: false });
+    if (!gl) { document.getElementById("hint").textContent = "This needs WebGL to run."; return; }
+
+    const VERT = `
+      attribute vec2 aPos; varying vec2 vUv;
+      void main(){ vUv = vec2(aPos.x * .5 + .5, .5 - aPos.y * .5); gl_Position = vec4(aPos, 0., 1.); }`;
+
+    const FRAG = `
+      precision highp float;
+      varying vec2 vUv;
+      uniform vec4 uBounds;      // world xmin, ymin, xmax, ymax
+      uniform float uH, uPx, uAA;
+      uniform vec2 uD;           // unit vector pointing toward the lifting edge
+      uniform float uC, uR;      // curl axis offset along uD, curl radius
+      uniform float uGap, uMilk, uGrain;
+      uniform vec3 uLv;          // blur radius of levels 1..3 (css px)
+      uniform float uCurlV;      // the lifting sheet is vellum (1) or paper (0)
+      uniform float uStackV;     // a vellum lies flat on the paper beneath (1) or not (0)
+      uniform vec3 uBackCol;     // the back of the lifting opaque sheet (paper, or the cover's endpaper)
+      uniform float uCloth;      // the lifting opaque sheet's face is cloth (1) or paper (0)
+      uniform float uLift;       // how far the lifting sheet has turned, 0..1
+      uniform vec4 uShadow;      // the book's drop shadow: offset x, y (page widths), blur, strength
+      uniform float uShadowEdge; // the tight shadow right under the book's edge
+      uniform float uDetail;     // 1 at full size; less as the view zooms out, to keep fine grain from shimmering
+      uniform sampler2D uB0, uB1, uB2, uB3;   // the paper at the bottom of what's visible, by blur level
+      uniform sampler2D uSI, uSIB;            // ink of the flat vellum on it (sharp, soft)
+      uniform sampler2D uC0, uC1;             // the lifting sheet: vellum ink (sharp, soft) or paper face (uC0)
+
+      const float PI = 3.14159265;
+      const vec3 VELLUM = vec3(.969, .961, .941);
+      const vec3 INK   = vec3(.157, .098, .063);   // deep brown, #281910
+      const vec3 L      = vec3(-.36, -.46, .81);     // light from the upper left
+      const vec3 BG     = vec3(.929, .910, .875);    // the surface the book lies on: a deeper off-white, #EDE8DF
+
+      float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+      float noise(vec2 p){
+        vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
+      }
+      float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return v; }
+
+      // a soft shadow of the page-sized box, blurred like a Gaussian (so its corners round off)
+      float erf1(float x){ float a = .147, x2 = x * x; return sign(x) * sqrt(1. - exp(-x2 * (1.2732 + a * x2) / (1. + a * x2))); }
+      float boxShadow(vec2 p, vec2 off, float sigma){
+        p -= off; float k = .7071 / sigma;
+        float sx = .5 * (erf1(p.x * k) - erf1((p.x - 1.) * k));
+        float sy = .5 * (erf1(p.y * k) - erf1((p.y - uH) * k));
+        return sx * sy;
+      }
+
+      float sheetDist(vec2 u){ vec2 q = min(u, vec2(1., uH) - u); return min(q.x, q.y); }
+      float sheetMask(vec2 u, float soft){ return smoothstep(-soft, soft, sheetDist(u)); }
+      vec2 tuv(vec2 u){ return vec2(u.x, u.y / uH); }
+
+      // paper tooth and fibre, fixed to the sheet
+      float paperTex(vec2 u, float salt){
+        float fib = fbm(u * vec2(9., 6.) + salt);
+        return 1. + (fib - .5) * .08 * uGrain - noise(u * vec2(520., 560.) + salt) * .07 * uGrain * uDetail;
+      }
+
+      vec3 bottomPaper(vec2 x, float r){
+        vec2 uv = tuv(x);
+        vec3 a0 = texture2D(uB0, uv).rgb, a1 = texture2D(uB1, uv).rgb,
+             a2 = texture2D(uB2, uv).rgb, a3 = texture2D(uB3, uv).rgb;
+        vec3 c;
+        if (r <= uLv.x) c = mix(a0, a1, r / uLv.x);
+        else if (r <= uLv.y) c = mix(a1, a2, (r - uLv.x) / (uLv.y - uLv.x));
+        else c = mix(a2, a3, clamp((r - uLv.y) / (uLv.z - uLv.y), 0., 1.));
+        // its own tooth shows only when nothing diffuses it
+        return c * mix(paperTex(x, 9.1), 1., smoothstep(0., uGap, r));
+      }
+
+      // how much of the lifted sheet sits over point Y (for its shadow)
+      float liftedCover(vec2 Y, float soft){
+        float t = dot(Y, uD) - uC;
+        if (t < 0.) {
+          float s = PI * uR - t;
+          return sheetMask(Y + (s - t) * uD, soft);
+        }
+        float tt = min(t, uR), th = asin(tt / uR);
+        float edge = smoothstep(uR + soft, uR - soft, t);
+        float lo = sheetMask(Y + (uR * th - t) * uD, soft);
+        float hi = sheetMask(Y + (uR * (PI - th) - t) * uD, soft);
+        return max(lo, hi) * edge;
+      }
+
+      // a vellum layer: see-through, paper, fibre, ink, curl light
+      vec4 vellum(vec4 col, vec2 u, vec2 n, bool back, float cov, float above, bool lifted,
+                  sampler2D ink0, sampler2D ink1, float salt){
+        if (cov <= 0.) return col;
+
+        // what shows through gets flattened and lifted toward paper-white
+        vec3 c = col.a > 0. ? col.rgb / col.a : vec3(0.);
+        float l = dot(c, vec3(.299, .587, .114));
+        vec3 adj = mix(vec3(l), c, .92);
+        adj = (adj - .5) * .86 + .5;
+        adj *= 1.04;
+        col = vec4(mix(c, adj, cov) * col.a, col.a);
+
+        vec3 N = vec3(uD * n.x, n.y);
+        float diff = max(dot(N, L), 0.) / L.z;
+        float nz = max(n.y, .1);
+
+        // seen at a grazing angle, light crosses more paper: the bend goes milky
+        float m = 1. - pow(1. - min(uMilk, .999), 1. / nz);
+
+        float fib = fbm(u * vec2(9., 6.) + salt + (back ? 3.7 : 0.));
+        float tooth = noise(u * vec2(520., 560.) + salt);
+        vec3 paper = VELLUM * (.84 + .16 * min(diff, 1.25));
+        paper *= 1. + (fib - .5) * .2 * uGrain - tooth * .12 * uGrain * uDetail;
+        m = clamp(m * (1. + (fib - .5) * .5 * uGrain), 0., 1.);   // it clouds unevenly
+
+        // the cut edge catches light
+        float edge = lifted ? 1. - smoothstep(0., 2.2 * uAA, sheetDist(u)) : 0.;
+        m = mix(m, 1., edge * .45);
+
+        float a = m * cov;
+        col = vec4(paper * a, a) + col * (1. - a);
+
+        // ink: sharp on top; seen through a sheet above it, it softens
+        float sharp = texture2D(ink0, tuv(u)).a, soft = texture2D(ink1, tuv(u)).a;
+        float ink = mix(sharp, soft, above);
+        if (back) ink = mix(soft, sharp, .4) * .5;   // printed on the far side, read through the sheet
+        ink *= cov;
+        col = vec4(INK * ink, ink) + col * (1. - ink);
+
+        vec3 Hh = normalize(L + vec3(0., 0., 1.));
+        float sp = pow(max(dot(N, Hh), 0.), 36.) * .12 * smoothstep(.995, .85, n.y) * cov;
+        col.rgb += sp * col.a;
+        return col;
+      }
+
+      // an opaque paper layer: face (or plain back), fibre, curl light
+      vec4 paperSheet(vec4 col, vec2 u, vec2 n, bool back, float cov, bool lifted){
+        if (cov <= 0.) return col;
+        vec3 N = vec3(uD * n.x, n.y);
+        float diff = max(dot(N, L), 0.) / L.z;
+        vec3 c = back ? uBackCol : texture2D(uC0, tuv(u)).rgb;
+        if (back || uCloth < .5) c *= paperTex(u, back ? 5.3 : 2.9);   // bookcloth carries its own texture
+        c *= .78 + .22 * min(diff, 1.2);
+        float edge = lifted ? 1. - smoothstep(0., 1.6 * uAA, sheetDist(u)) : 0.;
+        c *= 1. - edge * .12;                                    // the cut edge reads as a fine line
+        vec3 Hh = normalize(L + vec3(0., 0., 1.));
+        c += pow(max(dot(N, Hh), 0.), 30.) * .06 * smoothstep(.995, .85, n.y);
+        return vec4(c * cov, cov) + col * (1. - cov);
+      }
+
+      void main(){
+        vec2 X = mix(uBounds.xy, uBounds.zw, vUv);
+        float t = dot(X, uD) - uC;
+        float aa = uAA;
+        bool curlV = uCurlV > .5;
+
+        // the lifting sheet at this point: flat part, the roll (under/over), the part folded back
+        float covFlat = 0., covFlap = 0., covLo = 0., covHi = 0.;
+        vec2 uFlat, uFlap, uLo, uHi; vec2 nLo, nHi; float hLo = 0., hHi = 0.;
+
+        if (t < 0.) {
+          uFlat = X;                               covFlat = sheetMask(uFlat, aa);
+          float s = PI * uR - t; uFlap = X + (s - t) * uD; covFlap = sheetMask(uFlap, aa);
+        }
+        if (t >= -aa && t <= uR + aa) {
+          float tt = clamp(t, 0., uR);
+          float th = asin(tt / uR), edge = clamp((uR - t) / aa + .5, 0., 1.);
+          uLo = X + (uR * th - t) * uD;             covLo = sheetMask(uLo, aa) * edge * step(0., t);
+          nLo = vec2(-sin(th), cos(th));            hLo = uR * (1. - cos(th));
+          float th2 = PI - th;
+          uHi = X + (uR * th2 - t) * uD;            covHi = sheetMask(uHi, aa) * edge;
+          nHi = vec2(sin(th2), -cos(th2));          hHi = uR * (1. - cos(th2));
+        }
+
+        // what lies flat beneath: paper, maybe with a vellum on it.
+        // the higher a vellum floats, the more what's beneath diffuses
+        float any = max(max(covFlat, covFlap), max(covLo, covHi));
+        float h = max(max(covFlap * 2. * uR, covLo * hLo), covHi * hHi);
+        float r = uStackV * uGap + (curlV ? any * (uGap + h * uPx * .32) : 0.);
+
+        vec4 col = vec4(bottomPaper(X, r), 1.);
+        if (uStackV > .5) col = vellum(col, X, vec2(0., 1.), false, 1., 0., false, uSI, uSIB, 1.3);
+        col.rgb *= 1. - .08 * exp(-max(X.y, 0.) / .02);   // a touch of shade at the binding
+
+        // around the book: the surface it lies on, with the book's shadow
+        float inPage = sheetMask(X, aa);
+        if (inPage < 1.) {
+          // the book's shadow on the surface: a soft drop shadow, and a tight one where it meets the surface
+          float bs = uShadow.w * boxShadow(X, uShadow.xy, max(uShadow.z, .0005)) + uShadowEdge * boxShadow(X, vec2(0., .002), .003);
+          // and under the cover, once it's turned over and lying beside the pages
+          bs = max(bs, liftedCover(X - vec2(.004, .007), .012) * .22 * smoothstep(0., .04, uLift));   // only once it's moving
+          vec3 surface = BG * (1. - .012 * (noise(X * 900.) - .5) * uDetail - .01 * (fbm(X * 6.) - .5));
+          col = mix(vec4(surface * (1. - bs), 1.), col, inPage);
+        }
+
+        // shadow of the lifted part; vellum only half-blocks the light
+        float sh = liftedCover(X - vec2(.32, .42) * 1.7 * uR, .012 + .5 * uR) * (curlV ? .16 : .3);
+        sh *= smoothstep(.05, .13, uR);
+        col.rgb *= 1. - sh;
+
+        if (curlV) {
+          col = vellum(col, uFlat, vec2(0., 1.), false, covFlat, covFlap, false, uC0, uC1, 0.);
+          col = vellum(col, uLo, nLo, false, covLo, covHi, true, uC0, uC1, 0.);
+          col = vellum(col, uHi, nHi, true, covHi, 0., true, uC0, uC1, 0.);
+          col = vellum(col, uFlap, vec2(0., 1.), true, covFlap, 0., true, uC0, uC1, 0.);
+        } else {
+          col = paperSheet(col, uFlat, vec2(0., 1.), false, covFlat, false);
+          col = paperSheet(col, uLo, nLo, false, covLo, true);
+          col = paperSheet(col, uHi, nHi, true, covHi, true);
+          col = paperSheet(col, uFlap, vec2(0., 1.), true, covFlap, true);
+        }
+        gl_FragColor = col;
+      }`;
+
+    function compile(type, src) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+      return s;
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VERT));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, "aPos");
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    const U = {};
+    for (const n of ["uBounds","uH","uPx","uAA","uD","uC","uR","uGap","uMilk","uGrain","uLv","uCurlV","uStackV",
+                     "uBackCol","uCloth","uDetail","uLift","uShadow","uShadowEdge",
+                     "uB0","uB1","uB2","uB3","uSI","uSIB","uC0","uC1"])
+      U[n] = gl.getUniformLocation(prog, n);
+    // texture units: 0-3 bottom paper levels, 4-5 flat vellum ink, 6-7 lifting sheet
+    ["uB0","uB1","uB2","uB3","uSI","uSIB","uC0","uC1"].forEach((n, i) => gl.uniform1i(U[n], i));
+
+    /* ================= Textures ================= */
+    function makeTex(source, mip = false) {
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      if (mip) gl.generateMipmap(gl.TEXTURE_2D);
+      return tex;
+    }
+    const NO_INK = makeTex(mk(1, 1));   // a clear texel, bound where there's no vellum
+
+    // Gaussian blur in canvas, with a scale-down fallback where ctx.filter is missing (Safari)
+    function blurred(src, px, fill, scale = 1) {
+      const out = mk(Math.max(1, Math.round(src.width * scale)), Math.max(1, Math.round(src.height * scale)));
+      const ctx = out.getContext("2d");
+      if (fill) { ctx.fillStyle = fill; ctx.fillRect(0, 0, out.width, out.height); }
+      if (typeof ctx.filter === "string") {
+        ctx.filter = `blur(${px * scale}px)`;
+        ctx.drawImage(src, 0, 0, out.width, out.height);
+      } else {
+        const k = Math.max(1, px * scale / 1.6);
+        const small = mk(Math.max(1, Math.round(out.width / k)), Math.max(1, Math.round(out.height / k)));
+        const s = small.getContext("2d"); s.imageSmoothingQuality = "high";
+        s.drawImage(src, 0, 0, small.width, small.height);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(small, 0, 0, out.width, out.height);
+      }
+      return out;
+    }
+
+    // per sheet: cover -> [cloth], paper -> [4 blur levels], vellum -> [sharp ink, soft ink]
+    let sheetTex = [];
+    async function buildTextures(P, dpr) {
+      for (const list of sheetTex) for (const t of list) gl.deleteTexture(t);
+      const TW = Math.min(Math.round(P * dpr), 2048, Math.floor(2048 / H));
+      const TH = Math.round(TW * H);
+      const cssToTex = TW / P;
+      sheetTex = [];
+      for (const sh of SHEETS) {
+        if (sh.type === "cover") { sheetTex.push([await coverTexture()]); continue; }
+        const c = mk(TW, TH), ctx = c.getContext("2d");
+        if (sh.type === "paper") { ctx.fillStyle = PAPER_HEX; ctx.fillRect(0, 0, TW, TH); }
+        ctx.save(); await sh.paint(ctx, { w: TW, h: TH, px: cssToTex }); ctx.restore();
+        if (sh.type === "paper") {
+          // blurred levels are soft anyway, so they can be smaller
+          sheetTex.push([makeTex(c),
+            makeTex(blurred(c, BLUR_LEVELS[1] * cssToTex, PAPER_HEX, .5)),
+            makeTex(blurred(c, BLUR_LEVELS[2] * cssToTex, PAPER_HEX, .25)),
+            makeTex(blurred(c, BLUR_LEVELS[3] * cssToTex, PAPER_HEX, .25))]);
+        } else {
+          printInk(ctx, TW, TH);
+          sheetTex.push([makeTex(c), makeTex(blurred(c, 2.5 * cssToTex, null, .5))]);
+        }
+      }
+      boundFor = -1;
+    }
+
+    // the cover: bookcloth with its title, power-of-two so it can be mipmapped
+    // (the weave stays clean when the book is small); rebuilt only when the window's shape changes
+    let clothCache = null;
+    async function coverTexture() {
+      const CW = H > 1.33 ? 1024 : 2048, CH = H > .75 ? 2048 : 1024;
+      const key = `${CW}x${CH}@${H.toFixed(3)}`;
+      if (!clothCache || clothCache.key !== key) {
+        await Promise.all(["400 64px Newsreader", "italic 400 64px Newsreader"].map(f => document.fonts.load(f).catch(() => {})));
+        clothCache = { key, canvas: bookcloth(CW, CH, H) };
+      }
+      return makeTex(clothCache.canvas, true);
+    }
+    // bind what's visible while sheet k is the one lifting
+    let boundFor = -1;
+    function bindFor(k) {
+      if (boundFor === k) return;
+      boundFor = k;
+      const bind = (unit, tex) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, tex); };
+      const curlV = SHEETS[k].type === "vellum";
+      const stackV = SHEETS[k + 1].type === "vellum";
+      const bottom = stackV ? k + 2 : k + 1;
+      sheetTex[bottom].forEach((t, i) => bind(i, t));
+      bind(4, stackV ? sheetTex[k + 1][0] : NO_INK);
+      bind(5, stackV ? sheetTex[k + 1][1] : NO_INK);
+      bind(6, sheetTex[k][0]);
+      bind(7, curlV ? sheetTex[k][1] : NO_INK);
+      gl.uniform1f(U.uCurlV, curlV ? 1 : 0);
+      gl.uniform1f(U.uStackV, stackV ? 1 : 0);
+      const cover = SHEETS[k].type === "cover";
+      gl.uniform3f(U.uBackCol, ...(cover ? ENDPAPER : PAPER_RGB));
+      gl.uniform1f(U.uCloth, cover ? 1 : 0);
+    }
+
+    /* ================= Layout ================= */
+    let P = 0, dpr = 1, ready = false;
+
+    async function layout() {
+      const cw = canvas.clientWidth, ch = canvas.clientHeight;
+      P = cw;                                   // css px per page unit
+      H = ch / cw;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      gl.uniform1f(U.uH, H);
+      gl.uniform1f(U.uPx, P);
+      gl.uniform1f(U.uGap, GAP);
+      gl.uniform1f(U.uMilk, MILK);
+      gl.uniform1f(U.uGrain, GRAIN);
+      gl.uniform3f(U.uLv, BLUR_LEVELS[1], BLUR_LEVELS[2], BLUR_LEVELS[3]);
+      const a = SHADOW.angle * Math.PI / 180;
+      gl.uniform4f(U.uShadow, Math.cos(a) * SHADOW.distance, Math.sin(a) * SHADOW.distance, SHADOW.blur, SHADOW.strength);
+      gl.uniform1f(U.uShadowEdge, SHADOW.edge);
+
+      await buildTextures(P, dpr);
+      ready = true;
+      draw(shown);
+    }
+
+    /* ================= The lift ================= */
+    /* Which side lifts: follows the cursor while a sheet lies flat, then holds.
+       -1 = bottom-left corner, 0 = the whole bottom edge, 1 = bottom-right corner. */
+    let side = 1, wantSide = 1;
+    function sideFromX(x) {
+      const v = x / innerWidth * 2 - 1;                     // -1 .. 1 across the window
+      const k = Math.min(1, Math.max(0, (Math.abs(v) - .2) / .4));
+      return Math.sign(v) * k * k * (3 - 2 * k);            // flat middle third, eased into each side
+    }
+    const atRest = (p) => { const q = p - Math.floor(p); return q < .003 || q > .997; };
+    addEventListener("pointermove", (ev) => {
+      wantSide = sideFromX(ev.clientX);
+      if (book.state === "open" && atRest(shown) && !fall) side = wantSide;
+      canvas.classList.toggle("is-clickable", book.state === "closed" ? overBook(ev) : book.state === "open" && atEnd());
+    }, { passive: true });
+
+    // P: 0..LIFTS. The whole part is how many sheets are already up; the rest is the current lift.
+    function draw(Pv) {
+      if (!ready) return;
+      const k = Math.min(LIFTS - 1, Math.floor(Pv));
+      const q = Math.min(1, Math.max(0, Pv - k));
+      bindFor(k);
+      setView(zoom);
+
+      const e = q * q * (3 - 2 * q) * .35 + q * .65;          // gentle start and finish
+      const a = .5 * side * Math.pow(1 - e, 2.5);             // tilt toward the lifted corner, squaring up before the top edge
+      const d = [Math.sin(a), Math.cos(a)];
+      const R = (.045 + .095 * Math.sin(Math.PI * Math.min(e, 1))) * Math.min(1, H); // the roll opens up mid-turn, tightens at the end
+      const corner = Math.max(d[0], 0) + d[1] * H;            // the bottom corner that lifts first
+      const c = corner * (1 - e) - .002 - e * 1.05 * R;       // ends fully past the top edge
+      gl.uniform2f(U.uD, d[0], d[1]);
+      gl.uniform1f(U.uC, c);
+      gl.uniform1f(U.uR, R);
+      gl.uniform1f(U.uLift, e);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const hint = document.getElementById("hint");
+    let target = 0, shown = 0, last = performance.now();
+
+    /* Paper can't hold itself up: left partway, it falls back flat after a pause.
+       Nearly over the top, it goes the rest of the way instead. */
+    let idleTimer = 0, fall = null;
+    // scroll is laid out as [lift][pause][lift][pause]...[lift], for sheets 1.. (the cover is opened by clicking)
+    const scrollFor = (k) => (k - 1) * (STEP + REST);    // where sheet k starts lifting
+    function progressAt(y) {
+      const seg = STEP + REST, j = Math.floor(y / seg);
+      if (j >= SCROLL_LIFTS) return LIFTS;
+      return 1 + Math.min(SCROLL_LIFTS, j + Math.min(1, (y - j * seg) / STEP));
+    }
+
+    function readScroll() {
+      if (book.state !== "open") return;
+      const p = progressAt(Math.max(0, scrollY));
+      if (fall) {
+        if (Math.abs(scrollY - scrollFor(fall.k)) < 1) return;   // our own reset
+        shown = fall.k + fallValue(performance.now());           // caught mid-fall
+        fall = null;
+      }
+      target = p;
+      updateHint();
+      clearTimeout(idleTimer);
+      if (!atRest(target)) idleTimer = setTimeout(letGo, SETTLE_DELAY);
+    }
+
+    function letGo() {
+      if (book.state !== "open") return;
+      const k = Math.floor(shown), q = shown - k;
+      if (q <= .003 || q >= .997) return;
+      if (q >= .9) { scrollTo({ top: scrollFor(k) + STEP, behavior: "instant" }); return; }
+      fall = { k, from: q, t0: performance.now(), T: reduce ? 0 : .42 + .38 * q, bounce: Math.min(.03, q * .08) };
+      target = k;
+      scrollTo({ top: scrollFor(k), behavior: "instant" });
+    }
+
+    // gravity: slow to start, quicker as it drops; then a soft bounce on the air under it
+    function fallValue(now) {
+      const t = (now - fall.t0) / 1000;
+      if (t < fall.T) { const u = t / fall.T; return fall.from * (1 - u * u); }
+      const u = (t - fall.T) / .38;
+      if (u < 1) return fall.bounce * Math.sin(Math.PI * u) * (1 - u);
+      return 0;
+    }
+
+    function tick(now) {
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (book.state === "opening" || book.state === "closing") { bookFrame(now); requestAnimationFrame(tick); return; }
+      let next;
+      if (fall) {
+        next = fall.k + fallValue(now);
+        if (now - fall.t0 > (fall.T + .38) * 1000) { next = fall.k; fall = null; side = wantSide; updateHint(); }
+      } else {
+        next = reduce ? target : shown + (target - shown) * (1 - Math.exp(-dt * 9));
+        if (atRest(next)) side = wantSide;
+      }
+      if (Math.abs(next - shown) > 1e-5 || fall) { shown = next; draw(shown); }
+      // reaching the last page (or leaving it) changes what a click does
+      const end = book.state === "open" && atEnd();
+      if (end !== wasEnd) { wasEnd = end; updateHint(); canvas.classList.toggle("is-clickable", end); }
+      requestAnimationFrame(tick);
+    }
+
+    /* ================= The book =================
+       closed: lying small in the middle, with room around it · opening: the view zooms in
+       while the cover turns over · open: scrolling turns the sheets · closing: at the end, the
+       sheets fall back, the cover comes down and the view pulls back out */
+    const book = { state: "closed", t0: 0, from: 0, riffle: 0 };
+    let zoom = 0;                                              // 0 = the closed book, 1 = the page fills the window
+    const ZOOM_T = reduce ? .01 : 1.3, COVER_T = reduce ? .01 : 1.4, RIFFLE_PER = reduce ? .001 : .26;
+    const bookScale = () => innerWidth < 640 ? .64 : .44;     // the closed book's share of the window
+    const easeIO = (u) => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    const clamp01 = (u) => Math.min(1, Math.max(0, u));
+
+    function setView(z) {
+      const Z = 1 / bookScale() + (1 - 1 / bookScale()) * z;   // page widths across the window
+      gl.uniform4f(U.uBounds, .5 - Z / 2, H / 2 - Z * H / 2, .5 + Z / 2, H / 2 + Z * H / 2);
+      gl.uniform1f(U.uAA, Z / (P * dpr));
+      gl.uniform1f(U.uDetail, 1 / Z);
+    }
+    function overBook(ev) {
+      const s = bookScale(), w = innerWidth * s, h = innerHeight * s;
+      return Math.abs(ev.clientX - innerWidth / 2) < w / 2 && Math.abs(ev.clientY - innerHeight / 2) < h / 2;
+    }
+    const atEnd = () => shown > LIFTS - .02 && target > LIFTS - .01;
+    let wasEnd = false;
+    const root = document.documentElement;
+    function updateHint() {
+      const text = book.state === "closed" ? "Click to open"
+                 : book.state === "open" && atEnd() ? "Click to close"
+                 : book.state === "open" && target < 1.02 ? "Scroll to lift the page" : "";
+      if (text) hint.textContent = text;
+      hint.style.opacity = text ? .85 : 0;
+    }
+
+    function openBook() {
+      book.state = "opening"; book.t0 = performance.now();
+      side = 0;                                              // the cover lifts square, by its whole bottom edge
+      root.style.overflow = "hidden";
+      canvas.classList.remove("is-clickable");
+      updateHint();
+    }
+    function closeBook() {
+      clearTimeout(idleTimer); fall = null;
+      book.state = "closing"; book.t0 = performance.now();
+      book.from = shown; book.riffle = (shown - 1) * RIFFLE_PER;
+      root.style.overflow = "hidden";
+      canvas.classList.remove("is-clickable");
+      updateHint();
+    }
+    function bookFrame(now) {
+      const t = (now - book.t0) / 1000;
+      if (book.state === "opening") {
+        zoom = easeIO(clamp01(t / ZOOM_T));                              // first the view moves in, until the book fills it
+        shown = Math.min(.999, easeIO(clamp01((t - ZOOM_T) / COVER_T))); // then the cover turns over
+        if (t >= ZOOM_T + COVER_T) {
+          book.state = "open"; zoom = 1; shown = target = 1;
+          side = wantSide;
+          root.style.overflow = "";
+          scrollTo({ top: 0, behavior: "instant" });
+          updateHint();
+        }
+      } else {
+        if (t < book.riffle) {                               // the sheets fall back, quickly
+          shown = 1 + (book.from - 1) * (1 - easeIO(t / book.riffle));
+          zoom = 1;
+        } else {
+          if (side !== 0 && shown >= 1) side = 0;
+          const tc = t - book.riffle;
+          shown = .999 * (1 - easeIO(clamp01(tc / COVER_T)));          // the cover comes down
+          zoom = 1 - easeIO(clamp01((tc - COVER_T) / ZOOM_T));          // then the view pulls back out
+          if (tc >= COVER_T + ZOOM_T) {
+            book.state = "closed"; zoom = 0; shown = target = 0;
+            scrollTo({ top: 0, behavior: "instant" });
+            updateHint();
+          }
+        }
+      }
+      draw(shown);
+    }
+    addEventListener("click", (ev) => {
+      if (ev.target.closest("a")) return;
+      if (book.state === "closed" && overBook(ev)) openBook();
+      else if (book.state === "open" && atEnd()) closeBook();
+    });
+
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    scrollTo({ top: 0, behavior: "instant" });
+    root.style.overflow = "hidden";
+
+    addEventListener("scroll", readScroll, { passive: true });
+    let rt;
+    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
+
+    layout();
+    requestAnimationFrame(tick);
+
+    // for checking a pose from the console: __gardener.pose(pages turned, zoom 0..1)
+    window.__gardener = { pose(p, z = zoom) { zoom = z; target = shown = p; draw(p); }, book, get state() { return { shown, target, zoom, LIFTS }; } };
+  })();
+  </script>
+</body>
+</html>
