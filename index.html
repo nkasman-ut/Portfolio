@@ -14,18 +14,10 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <!-- Body: Plus Jakarta Sans. Accent: Tagada (self-hosted, as in the source design). -->
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Body: Plus Jakarta Sans. Accent: Gotu (Google Fonts). -->
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <style>
-    @font-face {
-      font-family: "Tagada";
-      src: url("assets/Tagada-Regular.woff2") format("woff2");
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-
     :root {
       --bg: #F2F0ED;
       --ink: #413D38;
@@ -48,7 +40,7 @@
       --page-max: 1440px;
       --gutter: 80px;
 
-      --font-accent: "Tagada", Georgia, serif;
+      --font-accent: "Gotu", Georgia, serif;
       --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 
       --media-h: clamp(300px, 34vw, 480px);
@@ -79,35 +71,63 @@
     .hero__title {
       font-family: var(--font-accent);
       font-weight: 400;
-      font-size: clamp(64px, 11vw, 160px);
+      /* Tops out at 116px (≈1055px+ wide). On phones under ~427px the floor drops
+         from 64px to 15vw, so Gotu's wider "I'm Nathalia" (≈5.3em) fits on one line. */
+      font-size: clamp(min(64px, 15vw), 11vw, 116px);
+      white-space: nowrap;
       line-height: 1.0;
       letter-spacing: -0.05em;
       color: var(--ink);
       margin: 0;
     }
 
-    /* Wave-in: each letter rises + fades into place on load, staggered
-       left-to-right by its --i index. Letters are pre-split in the markup
+    /* Header intro, from the Motion Playground preset
+       "Fade up → Breeze → soft fade", ~2.5s in total. Letters are pre-split in the markup
        so there's no flash of unstyled text and no JS dependency. */
+
+    /* 1. Name: Fade up, each letter fades in with a small lift (0 → 0.82s) */
     .hero__title .ch {
       display: inline-block;
-      opacity: 0;
-      transform: translateY(0.44em);
-      animation: hero-wave-in 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
-      animation-delay: calc(var(--i) * 55ms);
+      animation: hero-fade-up 520ms cubic-bezier(0.33, 1, 0.68, 1) both;
+      animation-delay: calc(var(--i) * 30ms);
       will-change: transform, opacity;
     }
     .hero__title .space { display: inline-block; width: 0.28em; }
-
-    @keyframes hero-wave-in {
-      from { opacity: 0; transform: translateY(0.44em); }
+    @keyframes hero-fade-up {
+      from { opacity: 0; transform: translateY(0.14em); }
       to   { opacity: 1; transform: translateY(0); }
     }
 
+    /* 2. Subtitle: Breeze, letters fade in place with a slight blur
+       clearing, sweeping left → right (0.6s → 2.17s) */
+    .hero__subtitle .w { display: inline-block; white-space: nowrap; }
+    .hero__subtitle .ch {
+      display: inline-block;
+      animation: hero-breeze 900ms cubic-bezier(0.33, 1, 0.68, 1) both;
+      animation-delay: calc(var(--i) * 12ms + 600ms);
+      will-change: opacity, filter;
+    }
+    @keyframes hero-breeze {
+      from { opacity: 0; filter: blur(3px); }
+      to   { opacity: 1; filter: blur(0); }
+    }
+
+    /* 3. "Currently…" paragraph: one very soft fade (1.8s → 2.5s) */
+    .hero__bio {
+      animation: hero-bio-in 700ms cubic-bezier(0.33, 1, 0.68, 1) 1800ms both;
+    }
+    @keyframes hero-bio-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: none; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      .hero__title .ch {
+      .hero__title .ch,
+      .hero__subtitle .ch,
+      .hero__bio {
         animation: none;
         opacity: 1;
+        filter: none;
         transform: none;
       }
       .js .project {
@@ -120,8 +140,8 @@
     .hero__subtitle {
       font-family: var(--font-accent);
       font-weight: 400;
-      font-size: clamp(38px, 5.2vw, 90px);
-      line-height: 1.04;
+      font-size: clamp(38px, 5.2vw, 55px); /* tops out at 55px (≈1058px+ wide) */
+      line-height: 1.2;
       letter-spacing: -0.02em;
       color: var(--ink);
       margin: 40px 0 0;
@@ -146,10 +166,15 @@
     .hero__bio a {
       color: inherit;
       text-decoration: none;
-      border-bottom: 2px dotted rgba(66, 61, 56, 0.4);
+      border-bottom: 2px dotted #C1AD6A; /* ochre, same as the first project's video frame */
       transition: border-color 0.25s ease;
     }
     .hero__bio a:hover { border-bottom-color: var(--ink); }
+
+    /* Links row: Threads · Twitter/X · LinkedIn · Resume. Each link stays whole;
+       the line wraps only at the dots. */
+    .bio-links a { white-space: nowrap; }
+    .bio-links__sep { margin: 0 0.3em; opacity: 0.45; }
 
     /* ── "in-between" hover: hyphen morphs into a long sketchy loop ── */
     .inbetween { white-space: nowrap; }
@@ -658,6 +683,10 @@
       :root { --gutter: 28px; --media-h: clamp(260px, 62vw, 420px); }
       .hero__subtitle { max-width: none; }
       .hero__bio { margin: 36px 0 0; max-width: none; }
+      /* Tablet / phone: tighter gap between the bio and the first project
+         (was 84px + 88px = 172px, now 32px + 64px = 96px). */
+      .hero { padding-bottom: 32px; }
+      .project { padding-top: 64px; }
       /* Keep a right margin equal to the left gutter at the end of the scroll,
          instead of bleeding to the viewport edge. */
       .media { margin-right: 0; }
@@ -848,10 +877,11 @@
   <!-- ================= HERO ================= -->
   <header class="hero page" id="top">
     <h1 class="hero__title" aria-label="I'm Nathalia"><span class="ch" style="--i:0">I</span><span class="ch" style="--i:1">'</span><span class="ch" style="--i:2">m</span><span class="space" aria-hidden="true"> </span><span class="ch" style="--i:3">N</span><span class="ch" style="--i:4">a</span><span class="ch" style="--i:5">t</span><span class="ch" style="--i:6">h</span><span class="ch" style="--i:7">a</span><span class="ch" style="--i:8">l</span><span class="ch" style="--i:9">i</span><span class="ch" style="--i:10">a</span></h1>
-    <p class="hero__subtitle">Product Designer with 6+ years of experience designing end-to-end</p>
+    <p class="hero__subtitle" aria-label="Product Designer with 6+ years of experience designing end-to-end"><span aria-hidden="true"><span class="w"><span class="ch" style="--i:0">P</span><span class="ch" style="--i:1">r</span><span class="ch" style="--i:2">o</span><span class="ch" style="--i:3">d</span><span class="ch" style="--i:4">u</span><span class="ch" style="--i:5">c</span><span class="ch" style="--i:6">t</span></span> <span class="w"><span class="ch" style="--i:7">D</span><span class="ch" style="--i:8">e</span><span class="ch" style="--i:9">s</span><span class="ch" style="--i:10">i</span><span class="ch" style="--i:11">g</span><span class="ch" style="--i:12">n</span><span class="ch" style="--i:13">e</span><span class="ch" style="--i:14">r</span></span> <span class="w"><span class="ch" style="--i:15">w</span><span class="ch" style="--i:16">i</span><span class="ch" style="--i:17">t</span><span class="ch" style="--i:18">h</span></span> <span class="w"><span class="ch" style="--i:19">6</span><span class="ch" style="--i:20">+</span></span> <span class="w"><span class="ch" style="--i:21">y</span><span class="ch" style="--i:22">e</span><span class="ch" style="--i:23">a</span><span class="ch" style="--i:24">r</span><span class="ch" style="--i:25">s</span></span> <span class="w"><span class="ch" style="--i:26">o</span><span class="ch" style="--i:27">f</span></span> <span class="w"><span class="ch" style="--i:28">e</span><span class="ch" style="--i:29">x</span><span class="ch" style="--i:30">p</span><span class="ch" style="--i:31">e</span><span class="ch" style="--i:32">r</span><span class="ch" style="--i:33">i</span><span class="ch" style="--i:34">e</span><span class="ch" style="--i:35">n</span><span class="ch" style="--i:36">c</span><span class="ch" style="--i:37">e</span></span> <span class="w"><span class="ch" style="--i:38">d</span><span class="ch" style="--i:39">e</span><span class="ch" style="--i:40">s</span><span class="ch" style="--i:41">i</span><span class="ch" style="--i:42">g</span><span class="ch" style="--i:43">n</span><span class="ch" style="--i:44">i</span><span class="ch" style="--i:45">n</span><span class="ch" style="--i:46">g</span></span> <span class="w"><span class="ch" style="--i:47">e</span><span class="ch" style="--i:48">n</span><span class="ch" style="--i:49">d</span><span class="ch" style="--i:50">-</span><span class="ch" style="--i:51">t</span><span class="ch" style="--i:52">o</span><span class="ch" style="--i:53">-</span><span class="ch" style="--i:54">e</span><span class="ch" style="--i:55">n</span><span class="ch" style="--i:56">d</span></span></span></p>
     <div class="hero__bio">
       <p>Currently designing 0 to 1 products at <a href="https://www.userinterviews.com/" target="_blank" rel="noopener noreferrer">User Interviews</a>. (acquired by UserTesting). Previously at <a href="https://www.astrazeneca.com/" target="_blank" rel="noopener noreferrer">AstraZeneca</a>.</p>
       <p class="bio-thrive">I thrive in the <span class="inbetween">in<span class="inbetween__dash" aria-hidden="true"><span class="inbetween__hyphen">-</span><svg class="inbetween__squiggle" viewBox="0 0 120 28" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path pathLength="1" d="M2 15 C 10 6, 16 6, 20 14 C 23 20, 18 24, 14 20 C 10 16, 16 9, 24 12 C 34 16, 40 4, 50 14 C 55 19, 62 19, 66 12 C 70 5, 78 5, 84 13 C 88 18, 94 20, 100 13 C 105 7, 112 8, 118 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>between</span> spaces—where ideas are still forming and close partnerships shape the strategy, direction, and outcome.</p>
+      <p class="bio-links"><a href="https://www.threads.com/@nattty.k" target="_blank" rel="noopener noreferrer">Threads</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="https://x.com/nksmn" target="_blank" rel="noopener noreferrer">Twitter/X</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="https://www.linkedin.com/in/natkasman/" target="_blank" rel="noopener noreferrer">LinkedIn</a> <span class="bio-links__sep" aria-hidden="true">·</span> <a href="/resume" target="_blank" rel="noopener">Resume</a></p>
     </div>
   </header>
 
@@ -942,7 +972,7 @@ Paper Design
 Claude Code
 Vercel</p>
           <p class="footer__block">Credits
-Accent typeface: Tagada
+Accent typeface: Gotu
 Body typeface: Plus Jakarta Sans
 Texture images: Unsplash</p>
           <p class="footer__copy">© Nathalia Kasman 2026</p>
@@ -1766,7 +1796,10 @@ Texture images: Unsplash</p>
             io.unobserve(p);
           }
         });
-      }, { threshold: 0.18, rootMargin: '0px 0px -8% 0px' });
+      // Start the fade as soon as a section's top edge is ~12% up from the bottom
+      // of the window. (A share-of-section threshold left tall sections blank
+      // for a long scroll on short screens.)
+      }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
 
       projects.forEach(function (p) { io.observe(p); });
     })();
@@ -1865,6 +1898,7 @@ Texture images: Unsplash</p>
       });
     })();
   </script>
+
 
 </body>
 </html>
