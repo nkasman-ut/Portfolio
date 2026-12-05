@@ -28,7 +28,7 @@ button,a.btn{font:inherit;color:inherit}
 .mud{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:block}
 </style>
 <canvas class="mud" id="mud" aria-hidden="true"></canvas>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="wobble" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap id="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="wobble" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="4"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble2" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="11"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble3" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="23"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 
 
 <style>
@@ -76,19 +76,20 @@ p{margin:0}
 .intro .btn{width:min(100%,360px)}
 
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
-.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;box-shadow:0 0 0 3px var(--paper),0 0 14px 6px var(--paper)}
-.meter i{display:block;height:100%;width:0;background:var(--brown);border-radius:4px;transition:width .4s ease}
 #quiz{display:flex;flex-direction:column;gap:16px}
 .answers{display:flex;flex-direction:column;gap:10px}
-.ans,.btn{display:flex;align-items:center;min-height:54px;padding:12px 18px;border-radius:16px;border:2px solid var(--ink);background:#FFFDFA;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
-.ans:hover{background:#fff}
+.ans,.btn{position:relative;isolation:isolate;display:flex;align-items:center;min-height:54px;padding:12px 18px;border:2px solid transparent;background:transparent;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
+/* Hand-made shapes: uneven corners plus a noise warp on the edge, a little different for each button */
+.ans::before,.btn::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#FFFDFA;border:2px solid var(--ink);border-radius:22px 34px 26px 38px / 32px 22px 36px 26px;filter:url(#wobble)}
+.ans:nth-child(3n+2)::before,#copy::before{border-radius:34px 20px 38px 24px / 24px 34px 26px 36px;filter:url(#wobble2)}
+.ans:nth-child(3n)::before,#again::before{border-radius:28px 38px 20px 32px / 36px 26px 32px 22px;filter:url(#wobble3)}
+.ans:hover::before,.btn:not(.dark):hover::before{background:#fff}
 .ans:focus-visible,.btn:focus-visible{outline:3px solid #C9772E;outline-offset:2px}
 .ans:disabled{cursor:default}
-.ans.right{background:#E9DCC6;border-color:var(--brown)}
+.ans.right::before{background:#E9DCC6;border-color:var(--brown)}
 .btn{justify-content:center;font-weight:600}
-.btn.dark{position:relative;isolation:isolate;background:transparent;border-color:transparent;color:var(--paper)}
-/* Uneven corners plus a noise warp on the edge: hand-made, not a perfect pill */
-.btn.dark::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ink);border-radius:22px 34px 26px 38px / 32px 22px 36px 26px;filter:url(#wobble)}
+.btn.dark{color:var(--paper)}
+.btn.dark::before{background:var(--ink)}
 .fb{align-self:flex-start;padding:4px 0;font-size:15px;font-weight:500}
 .fb:empty{display:none}
 .small{font-size:13px;color:var(--muted);font-weight:500}
@@ -125,9 +126,7 @@ p{margin:0}
 
 <section id="quiz" hidden aria-labelledby="qText">
 <div class="card">
-<p class="meta"><span id="qLabel">Question 1</span><span id="qTier">Squeaky clean</span></p>
 <h2 id="qText" class="airbrush"></h2>
-<div class="meter" aria-hidden="true"><i id="meter"></i></div>
 </div>
 <div class="answers" id="answers"></div>
 <p class="fb" id="fb" aria-live="polite"></p>
@@ -174,8 +173,8 @@ if (new URLSearchParams(location.search).has('tune')) {
   const panel = document.getElementById('sizer'), root = document.documentElement, KEY = 'day4-text-sizes-v2';
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
   const inputs = [...panel.querySelectorAll('input[data-var]')];
-  const wob = document.getElementById('wobbleIn'), map = document.getElementById('wobbleMap');
-  const setWob = (v) => { map.setAttribute('scale', v); wob.value = v; wob.nextElementSibling.textContent = v; };
+  const wob = document.getElementById('wobbleIn'), maps = document.querySelectorAll('.wobbleMap');
+  const setWob = (v) => { maps.forEach((m) => m.setAttribute('scale', v)); wob.value = v; wob.nextElementSibling.textContent = v; };
   setWob(saved.wobble ?? 7);
   wob.addEventListener('input', () => { setWob(+wob.value); saved.wobble = +wob.value; localStorage.setItem(KEY, JSON.stringify(saved)); });
   for (const [k, v] of Object.entries(saved)) if (k.startsWith('--')) root.style.setProperty(k, v + 'px');
@@ -510,10 +509,7 @@ const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = 
 function renderQuestion() {
   const q = Q[idx];
   $('counter').textContent = (idx + 1) + ' / 11';
-  $('qLabel').textContent = 'Question ' + (idx + 1);
-  $('qTier').textContent = TIERS[correct];
   $('qText').textContent = clean(q.q);
-  $('meter').style.width = Math.round(correct / 11 * 100) + '%';
   const box = $('answers');
   box.innerHTML = '';
   q.a.forEach((t, k) => {
