@@ -509,14 +509,23 @@ void main(){
 }`;
 const VS_QUAD = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
 const FS_FINAL = `precision highp float;
-uniform sampler2D uTex; uniform vec2 uPix; uniform float uGrain; uniform float uSheen; uniform float uDpr;` + NOISE + `
+uniform sampler2D uTex; uniform vec2 uPix; uniform float uGrain; uniform float uSheen; uniform float uDpr;
+uniform vec4 uClear; uniform vec2 uClearF; uniform float uH;` + NOISE + `
 float alphaAt(vec2 fc){ return texture2D(uTex, fc / uPix).a; }
+/* The headline's wiped patch: no mud inside the text box, then a ragged airbrushed edge out to uClearF.y.
+   uClear is the box in CSS pixels (left, top, right, bottom); an empty box turns it off. */
+float clearK(vec2 p){
+  if (uClear.z <= uClear.x) return 1.0;
+  vec2 c = (uClear.xy + uClear.zw) * 0.5, h = (uClear.zw - uClear.xy) * 0.5 + uClearF.x;
+  float d = length(max(abs(p - c) - h, 0.0)) + (fbm(p * 0.018 + 7.0) - 0.5) * uClearF.y * 0.9;
+  return smoothstep(0.0, uClearF.y, d);
+}
 void main(){
   vec2 fc = gl_FragCoord.xy;
   vec4 m = texture2D(uTex, fc / uPix);
-  float a = m.a;
-  vec3 col = a > 0.001 ? m.rgb / a : vec3(0.0);
+  vec3 col = m.a > 0.001 ? m.rgb / m.a : vec3(0.0);
   vec2 q = fc / uDpr;
+  float a = m.a * clearK(vec2(q.x, uH - q.y));
   /* Airbrush grain: dither the soft falloff against fine noise, with a soft threshold so it stays velvety */
   float n = mix(hash(floor(fc)), noise(q * 1.3), 0.35);
   float w = 0.22;
@@ -641,6 +650,9 @@ function draw(now) {
   gl.uniform1f(gl.getUniformLocation(f, 'uGrain'), set.grain);
   gl.uniform1f(gl.getUniformLocation(f, 'uSheen'), set.sheen);
   gl.uniform1f(gl.getUniformLocation(f, 'uDpr'), dpr);
+  gl.uniform4f(gl.getUniformLocation(f, 'uClear'), clearBox[0], clearBox[1], clearBox[2], clearBox[3]);
+  gl.uniform2f(gl.getUniformLocation(f, 'uClearF'), clearF[0], clearF[1]);
+  gl.uniform1f(gl.getUniformLocation(f, 'uH'), size[1]);
   gl.drawArrays(gl.TRIANGLES, 0, 6);
   gl.disableVertexAttribArray(loc);
 }
@@ -657,6 +669,34 @@ function draw2d(now) {
     g.addColorStop(0, 'rgba(' + col + ',1)'); g.addColorStop(0.6, 'rgba(' + col + ',0.9)'); g.addColorStop(1, 'rgba(' + col + ',0)');
     c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, r, 0, 6.283); c.fill();
   }
+  if (clearBox[2] > clearBox[0]) {
+    const [x0, y0, x1, y1] = clearBox, m = clearF[0] + clearF[1] * 0.3;
+    c.save(); c.filter = 'blur(' + Math.round(clearF[1] / 2) + 'px)'; c.fillStyle = '#F6F2EC';
+    c.fillRect(x0 - m, y0 - m, x1 - x0 + 2 * m, y1 - y0 + 2 * m); c.restore();
+  }
+}
+
+/* Keep a clear patch of paper behind each screen's headline so a splat never lands behind the lettering.
+   Measured from the text's own line boxes, so it follows the wording, the wrap and the scroll.
+   Off at 11/11: the flood buries everything and the text turns light on purpose. */
+let clearBox = [0, 0, 0, 0], clearF = [0, 0], clearQ = 0;
+const HEADS = { quiz: 'qText', reveal: 'answerText', done: 'tierText' };
+function updateClear() { if (!clearQ) clearQ = requestAnimationFrame(measureClear); }
+function measureClear() {
+  clearQ = 0;
+  clearBox = [0, 0, 0, 0];
+  const el = $(HEADS[document.body.dataset.screen]);
+  if (el && el.textContent.trim() && document.body.dataset.mud !== 'full') {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rs = [...range.getClientRects()].filter((b) => b.width && b.height);
+    if (rs.length) {
+      clearBox = [Math.min(...rs.map((b) => b.left)), Math.min(...rs.map((b) => b.top)), Math.max(...rs.map((b) => b.right)), Math.max(...rs.map((b) => b.bottom))];
+      const fs = parseFloat(getComputedStyle(el).fontSize);
+      clearF = [fs * 0.12, fs * 0.75];
+    }
+  }
+  kick();
 }
 
 let raf = 0;
@@ -689,6 +729,7 @@ function layout() {
   geo = build(W, H);
   shown = 0;
   setLevel(keep, false);
+  updateClear();
 }
 
 initGL();
@@ -699,7 +740,11 @@ const show = (screen) => {
   const id = screen === 'reveal' || screen === 'done' ? 'listen' : screen;
   for (const s of ['intro', 'quiz', 'listen']) $(s).hidden = s !== id;
   document.body.dataset.screen = screen;
+  updateClear();
 };
+addEventListener('scroll', updateClear, { passive: true });
+document.fonts.addEventListener('loadingdone', updateClear);
+if ('ResizeObserver' in window) { const ro = new ResizeObserver(updateClear); for (const id of Object.values(HEADS)) ro.observe($(id)); }
 
 function sizeAnswers() {
   const probe = document.createElement('button');
@@ -818,9 +863,14 @@ function makeCard() {
   const ctx = c.getContext('2d');
   /* The mud: redraw the WebGL canvas and copy it in the same moment, cropped to a centred square */
   ctx.fillStyle = '#F6F2EC'; ctx.fillRect(0, 0, CARD, CARD);
+  /* without the on-screen headline patch: the card has its own */
+  const box = clearBox;
+  clearBox = [0, 0, 0, 0];
   draw(performance.now());
   const side = Math.min(canvas.width, canvas.height);
   ctx.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, CARD, CARD);
+  clearBox = box;
+  draw(performance.now());
   /* A soft wiped patch in the middle so the words always read, even at 11/11 */
   const g = ctx.createRadialGradient(CARD / 2, CARD / 2, 60, CARD / 2, CARD / 2, 560);
   g.addColorStop(0, 'rgba(246,242,236,.92)'); g.addColorStop(.6, 'rgba(246,242,236,.6)'); g.addColorStop(1, 'rgba(246,242,236,0)');
