@@ -274,7 +274,6 @@ body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 <div class="stack">
 <button class="btn dark reveal-only" id="next" type="button">Next question</button>
 <button class="btn dark done-only" id="share" type="button">Share</button>
-<p class="small done-only" id="shareNote" hidden>Your result image is saved, ready to post.</p>
 <button class="btn done-only" id="again" type="button">Wash off and play again</button>
 </div>
 </section>
@@ -834,7 +833,6 @@ function finish() {
   /* The caption links back to the quiz (always the live address, even from a local or preview copy) */
   const msg = correct + '/11 on the Remi Wolf “Mud” lyric quiz ' + document.querySelector('link[rel=canonical]').href;
   $('share').dataset.msg = msg;
-  $('shareNote').hidden = true;
 }
 
 function start() {
@@ -931,7 +929,6 @@ $('share').addEventListener('click', (e) => {
   const a = document.createElement('a');
   a.href = url; a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
-  $('shareNote').hidden = false;
 });
 
 /* THE RECORD
