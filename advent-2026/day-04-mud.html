@@ -817,7 +817,7 @@ $('next').addEventListener('click', () => {
 
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
-/* "You missed a spot: “Guess”" for one song, "You missed 3 spots" when there's a playlist; first person for the share image and text */
+/* "You missed a spot: “Guess”" for one song, "You missed 3 spots" when there's a playlist, on the result screen */
 const missText = (who) => correct === 11 ? 'Not a single spot missed'
   : missed.length === 1 ? who + ' missed a spot: “' + Q[missed[0]].s + '”'
   : missed.length === 11 ? who + ' missed every spot'
@@ -910,14 +910,10 @@ function makeCard() {
   const lh = size * 1.05, top = CARD / 2 - (lines.length - 1) * lh / 2 + size * .3;
   lines.forEach((l, i) => haloText(ctx, l, CARD / 2, top + i * lh, [30, 60], 4));
   if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
-  /* Score and the album, in the text face */
+  /* Just the score and the album, in the text face */
   const sans = getComputedStyle(document.body).fontFamily;
-  ctx.font = '500 32px ' + sans;
-  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 214, [16, 32], 0);
   ctx.font = '600 44px ' + sans;
-  haloText(ctx, missText('I'), CARD / 2, CARD - 156, [16, 32], 0);
-  ctx.font = '500 30px ' + sans;
-  haloText(ctx, 'How deep are you?', CARD / 2, CARD - 96, [16, 32], 0);
+  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 130, [16, 32], 0);
   return c.toDataURL('image/png');
 }
 function dataUrlToFile(url, name) {
