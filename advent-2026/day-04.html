@@ -64,9 +64,10 @@ body:not([data-screen="intro"]) .top a{opacity:1}
 .top a:focus-visible{opacity:1;outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--berry);border-radius:4px}
 /* The mark is also a button: tap it to start over from the first screen */
 /* Padding makes a finger-sized tap area; the negative margin keeps it from moving the layout */
-.mark{border:0;background:none;cursor:pointer;transition:transform .15s ease-out;padding:11px 12px;margin:-11px -4px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
-.mark:hover{transform:rotate(-2deg) scale(1.04)}
-.mark:active{transform:scale(.97)}
+.mark{border:0;background:none;cursor:pointer;transition:transform .25s ease-out;padding:11px 12px;margin:-11px -4px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
+/* A small tilt on hover, only where there's a mouse (on phones a hover would stick after the tap) */
+@media (hover:hover){.mark:hover{transform:rotate(-1deg) scale(1.015)}}
+.mark:active{transform:scale(.99)}
 .mark:focus-visible{outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--berry);border-radius:6px}
 .counter{justify-self:end;font-size:14px;font-weight:600}
 /* The mark and the counter wait until the quiz starts; the counter goes again on the result screen */
