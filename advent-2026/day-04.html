@@ -115,6 +115,29 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 .result{margin-top:clamp(40px,14vh,150px)}
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
+/* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
+.player{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:clamp(16px,3vw,28px);width:100%}
+.record{position:relative;width:clamp(170px,18vw,230px);aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;text-shadow:none;
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 33%,rgba(255,255,255,.05) 33.5%,transparent 34.5%),
+    conic-gradient(from 30deg,rgba(255,255,255,0) 0deg,rgba(255,255,255,.14) 25deg,rgba(255,255,255,0) 60deg,rgba(255,255,255,0) 180deg,rgba(255,255,255,.1) 205deg,rgba(255,255,255,0) 240deg),
+    repeating-radial-gradient(circle at 50% 50%,#1A120B 0 2px,#24190F 2px 3px),
+    #1A120B;
+  box-shadow:0 10px 30px rgba(30,20,12,.35),0 0 0 6px rgba(246,242,236,.5);
+  animation:spin 2.4s linear infinite;animation-play-state:paused}
+.record.is-playing{animation-play-state:running}
+.record:focus-visible{outline:3px solid #C9772E;outline-offset:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* The centre label, in clay, with the song title and a play/pause mark */
+.record__label{position:absolute;inset:31%;border-radius:50%;background:#7A4E2E;color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8%;
+  font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;line-height:1}
+.record__title{font-size:clamp(12px,1.3vw,16px);text-align:center;text-wrap:balance}
+.record__icon{font-family:Inter,sans-serif;font-size:12px;opacity:.85}
+.record:hover .record__icon{opacity:1}
+/* Spotify's own player stays visible under the record (their terms expect it); 30s preview when logged out */
+.spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
+.spotify iframe{display:block;border:0}
+
 /* Result screen is centred: score, headline, what they missed, then the buttons */
 #done{text-align:center}
 .result{align-items:center}
@@ -164,6 +187,12 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 <p class="meta"><span id="scoreLine">You scored 0 / 11. You're…</span></p>
 <h2 class="tierH airbrush" id="tierText"></h2>
 <p class="song" id="missLine"></p>
+<div class="player">
+<button class="record" id="record" type="button" aria-label="Play the song">
+<span class="record__label"><span class="record__title" id="recordTitle"></span><span class="record__icon" id="recordIcon" aria-hidden="true">▶</span></span>
+</button>
+<div class="spotify"><div id="spotify"></div></div>
+</div>
 </div>
 <div class="stack">
 <button class="btn dark" id="share" type="button">Share</button>
@@ -280,18 +309,19 @@ if (new URLSearchParams(location.search).has('tune')) {
 
 <script>
 {
+/* s = song, t = its Spotify track id (for the record on the result screen) */
 const Q = [
-  { q: 'Whats found in the parking lot?', a: ['A button', 'A penny', 'A ring', 'A key'], r: 1, s: 'Bottle' },
-  { q: 'The night ends up on which floor?', a: ['The dance floor', 'The kitchen floor', 'The bathroom floor', 'The hotel lobby'], r: 2, s: 'Champagne' },
-  { q: 'The birthmark is shaped like what?', a: ['A heart', 'A star', 'A moon', 'A cloud'], r: 0, s: 'Twiggy' },
-  { q: 'The enclosure has what kind of print?', a: ['Zebra', 'Cheetah', 'Snakeskin', 'Tie-dye'], r: 1, s: 'Burn Me Blue' },
-  { q: 'The eyes being looked into are what color?', a: ['Green', 'Brown', 'Hazel', 'Blue'], r: 3, s: 'Jamie' },
-  { q: 'The scary story gets written on what?', a: ['A napkin', 'A childhood guitar', 'A bedroom wall', 'An old diary'], r: 1, s: 'Covered In Mud' },
-  { q: 'Every shooting star turns out to be what?', a: ['A plane', 'A firefly', 'A satellite', 'A streetlight'], r: 2, s: 'Moon So High' },
-  { q: 'If minds change, spin me like a what?', a: ['A record', 'A top', 'A wheel', 'A coin'], r: 0, s: "I Won't Cry" },
-  { q: 'The girl being forgotten is back where?', a: ['Ohio', 'Florida', 'Texas', 'Tennessee'], r: 2, s: 'Wine Drunk' },
-  { q: 'A smile on the face, and what in the chest?', a: ['A bruise', 'A bomb', 'A fire', 'A stone'], r: 1, s: 'Guess' },
-  { q: 'Waiting at the door like what?', a: ['A cat at night', 'A kid at Christmas', 'A dog in the rain', 'A ghost in the hall'], r: 2, s: 'Yellow Rose' }
+  { q: 'Whats found in the parking lot?', a: ['A button', 'A penny', 'A ring', 'A key'], r: 1, s: 'Bottle', t: '0j0Xae7CpwZHoC1QFhIpFb' },
+  { q: 'The night ends up on which floor?', a: ['The dance floor', 'The kitchen floor', 'The bathroom floor', 'The hotel lobby'], r: 2, s: 'Champagne', t: '0Rxs96nQeboThWCNzP4H0c' },
+  { q: 'The birthmark is shaped like what?', a: ['A heart', 'A star', 'A moon', 'A cloud'], r: 0, s: 'Twiggy', t: '3h7YuJtnEZbI9WtUVgogAu' },
+  { q: 'The enclosure has what kind of print?', a: ['Zebra', 'Cheetah', 'Snakeskin', 'Tie-dye'], r: 1, s: 'Burn Me Blue', t: '1BNeebWyMKE93hGYHPUGzo' },
+  { q: 'The eyes being looked into are what color?', a: ['Green', 'Brown', 'Hazel', 'Blue'], r: 3, s: 'Jamie', t: '30LhXbIEA2tqqL0yHXIRu9' },
+  { q: 'The scary story gets written on what?', a: ['A napkin', 'A childhood guitar', 'A bedroom wall', 'An old diary'], r: 1, s: 'Covered In Mud', t: '3dS2pJxdGvqTW4g5inn3JZ' },
+  { q: 'Every shooting star turns out to be what?', a: ['A plane', 'A firefly', 'A satellite', 'A streetlight'], r: 2, s: 'Moon So High', t: '2aST6n3igBIOhdoCZQcmmX' },
+  { q: 'If minds change, spin me like a what?', a: ['A record', 'A top', 'A wheel', 'A coin'], r: 0, s: "I Won't Cry", t: '6JtquM5z5dHAasE2FneWgP' },
+  { q: 'The girl being forgotten is back where?', a: ['Ohio', 'Florida', 'Texas', 'Tennessee'], r: 2, s: 'Wine Drunk', t: '5SXmG8hkBErXiKqALTPIwl' },
+  { q: 'A smile on the face, and what in the chest?', a: ['A bruise', 'A bomb', 'A fire', 'A stone'], r: 1, s: 'Guess', t: '79N1to1hoaLfirS5M8H88A' },
+  { q: 'Waiting at the door like what?', a: ['A cat at night', 'A kid at Christmas', 'A dog in the rain', 'A ghost in the hall'], r: 2, s: 'Yellow Rose', t: '0fGwmoGoREXHqwHvcqptno' }
 ];
 const TIERS = ['Squeaky clean', 'Splashed', 'Splashed', 'Ankle deep', 'Ankle deep', 'Knee deep', 'Knee deep', 'Waist deep', 'Waist deep', 'Neck deep', 'Neck deep', 'Covered In Mud'];
 /* Crosner has no apostrophes or hyphens, so text set in it drops them */
@@ -648,6 +678,7 @@ function finish() {
   $('scoreLine').textContent = 'You scored ' + correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
   $('missLine').textContent = missText('You');
+  loadRecord(Q.find((q) => q.s === mySong()));
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
   $('share').dataset.msg = msg;
   $('shareNote').hidden = true;
@@ -749,8 +780,41 @@ $('share').addEventListener('click', (e) => {
   $('shareNote').hidden = false;
 });
 
+/* THE RECORD
+   Spotify's embed API gives us a small player we can control: tapping the record plays or pauses it,
+   and the record spins while it plays. Logged-out listeners get Spotify's 30 second preview.
+   If Spotify can't load (offline, blocked), tapping the record opens the song on Spotify instead. */
+let spotifyAPI = null, controller = null, pendingUri = null, trackUrl = '';
+window.onSpotifyIframeApiReady = (api) => { spotifyAPI = api; if (pendingUri) makeController(pendingUri); };
+function makeController(uri) {
+  spotifyAPI.createController($('spotify'), { uri, width: '100%', height: 80 }, (c) => {
+    controller = c;
+    c.addListener('playback_update', (e) => {
+      const playing = !e.data.isPaused;
+      $('record').classList.toggle('is-playing', playing);
+      $('recordIcon').textContent = playing ? '❚❚' : '▶';
+    });
+  });
+}
+function loadRecord(q) {
+  const uri = 'spotify:track:' + q.t;
+  trackUrl = 'https://open.spotify.com/track/' + q.t;
+  $('recordTitle').textContent = clean(q.s);
+  $('record').setAttribute('aria-label', 'Play “' + q.s + '”');
+  $('record').classList.remove('is-playing');
+  $('recordIcon').textContent = '▶';
+  if (controller) controller.loadUri(uri);
+  else if (spotifyAPI) makeController(uri);
+  else pendingUri = uri;
+}
+$('record').addEventListener('click', () => {
+  if (controller) controller.togglePlay();
+  else if (trackUrl) window.open(trackUrl, '_blank', 'noopener');
+});
+(() => { const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true; document.head.appendChild(sc); })();
+
 $('start').addEventListener('click', start);
-$('again').addEventListener('click', start);
+$('again').addEventListener('click', () => { if (controller) controller.pause(); start(); });
 
 /* Rebuild the mud only for real size changes, not the phone address bar sliding */
 let rt = null;
