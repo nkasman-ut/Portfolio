@@ -7,15 +7,14 @@
 <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful fan zine, a little filthy. IDEA: a sheet of paper that gets sprayed with mud as you prove you know the album.
-   PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Crosner graffiti for headings, Archivo for everything else.
+   PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Crosner graffiti for headings, Plus Jakarta Sans for everything else.
    LAYOUT: one column on phones and tablets; on wide screens the question and answers sit side by side. Text stays readable on top of the mud. */
 @font-face{font-family:'Crosner';src:url('day-04/crosner.woff') format('woff');font-display:swap}
-/* --sans: the one text face for everything that isn't Crosner. Archivo: a sturdy American-style grotesque,
-   gig-poster rather than app UI, and heavy enough to match the bold tight type on Remi Wolf's own site. */
-:root{--sans:'Archivo',system-ui,sans-serif;color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
+/* --sans: the one text face for everything that isn't Crosner: Plus Jakarta Sans, rounder and friendlier than a grotesque */
+:root{--sans:'Plus Jakarta Sans',system-ui,sans-serif;color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
 body{font:16px/1.5 var(--sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -102,6 +101,7 @@ body[data-q-align="left"] .answers{align-self:flex-start;justify-self:start}
 body[data-q-align="left"] #qText{text-align:left;align-self:flex-start;justify-self:start}
 /* Answers use the text face; ?tune can switch them to Crosner or Rubik Wet Paint */
 /* Text face choices from ?tune */
+body[data-sans="archivo"]{--sans:'Archivo',system-ui,sans-serif}
 body[data-sans="familjen"]{--sans:'Familjen Grotesk',system-ui,sans-serif}
 body[data-sans="intertight"]{--sans:'Inter Tight',system-ui,sans-serif}
 body[data-sans="bricolage"]{--sans:'Bricolage Grotesque',system-ui,sans-serif}
@@ -137,7 +137,8 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
 /* Song titles in Remi Wolf pink (from her site), with a soft dark drop shadow so they read on cream paper and on mud */
-.title-pink{color:#DEA0C8;font-family:var(--sans);font-weight:800;letter-spacing:-.01em;text-shadow:1px 2px 1.5px rgba(30,20,12,.85),2px 3px 6px rgba(30,20,12,.35)}
+/* The right answer on the reveal, in Remi Wolf pink (from her site): flat colour, no ink edge or glow */
+#answerText{color:#DEA0C8;text-shadow:none}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -271,8 +272,8 @@ if (new URLSearchParams(location.search).has('tune')) {
   const retext = () => document.querySelectorAll('#answers .ans').forEach((b) => {
     if (b.dataset.text) b.textContent = document.body.dataset.ansFont === 'crosner' ? clean(b.dataset.text) : b.dataset.text;
   });
-  /* Text faces to compare. Only Archivo loads for everyone; the others load when picked here. */
-  const SANS = [['archivo', 'Archivo', ''], ['familjen', 'Familjen Grotesk', 'Familjen+Grotesk:wght@400..700'], ['intertight', 'Inter Tight', 'Inter+Tight:wght@400..900'], ['bricolage', 'Bricolage Grotesque', 'Bricolage+Grotesque:opsz,wght@12..96,400..800'], ['inter', 'Inter (before)', 'Inter:wght@400..800']];
+  /* Text faces to compare. Only Plus Jakarta Sans loads for everyone; the others load when picked here. */
+  const SANS = [['jakarta', 'Plus Jakarta Sans', ''], ['archivo', 'Archivo', 'Archivo:wdth,wght@62..125,400..900'], ['familjen', 'Familjen Grotesk', 'Familjen+Grotesk:wght@400..700'], ['intertight', 'Inter Tight', 'Inter+Tight:wght@400..900'], ['bricolage', 'Bricolage Grotesque', 'Bricolage+Grotesque:opsz,wght@12..96,400..800'], ['inter', 'Inter (before)', 'Inter:wght@400..800']];
   const loadSans = (v) => {
     const f = SANS.find((x) => x[0] === v);
     if (!f || !f[2] || document.getElementById('font-' + v)) return;
@@ -304,7 +305,7 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Text glow', key: '--glow-t', unit: '', min: 0, max: 3, step: 0.05, def: 1 },
     { label: 'Text strength', key: '--glow-t-a', unit: '', min: 0, max: 100, def: 100 },
     { head: 'Type' },
-    { label: 'Text font', key: 'sans', attr: 'sans', options: SANS.map(([v, t]) => [v, t]), def: 'archivo', after: () => loadSans(document.body.dataset.sans) },
+    { label: 'Text font', key: 'sans', attr: 'sans', options: SANS.map(([v, t]) => [v, t]), def: 'jakarta', after: () => loadSans(document.body.dataset.sans) },
     { head: 'Answers' },
     { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['text', 'Same as text'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint']], def: 'text', after: retext },
     { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 16, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
@@ -718,7 +719,7 @@ function answer(k) {
   if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
   $('kicker').textContent = ok ? 'Splat. You got it' : 'Missed a spot. It was';
   $('answerText').textContent = clean(q.a[q.r]);
-  withSong($('fromLine'), 'From ', q.s, ', track ' + (idx + 1));
+  $('fromLine').textContent = 'From “' + q.s + '”, track ' + (idx + 1);
   idx++;
   $('next').textContent = idx < 11 ? 'Next question' : 'See how muddy you are';
   show('reveal');
@@ -730,14 +731,6 @@ $('next').addEventListener('click', () => {
   if (idx < 11) { show('quiz'); renderQuestion(); $('answers').firstChild.focus({ preventScroll: true }); }
   else finish();
 });
-
-/* Writes a line with the song title (and its quotes) in pink */
-function withSong(el, before, song, after) {
-  const t = document.createElement('span');
-  t.className = 'title-pink';
-  t.textContent = '“' + song + '”';
-  el.replaceChildren(before, t, after);
-}
 
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
@@ -752,8 +745,7 @@ function finish() {
   show('done');
   $('scoreLine').textContent = correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
-  if (missed.length === 1) withSong($('missLine'), 'You missed a spot: ', Q[missed[0]].s, '');
-  else $('missLine').textContent = missText('You');
+  $('missLine').textContent = missText('You');
   loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
   $('share').dataset.msg = msg;
@@ -907,9 +899,7 @@ function loadPlaylist(songs, autoplay = false) {
     b.type = 'button'; b.className = 'track';
     const n = document.createElement('span');
     n.className = 'track__n'; n.textContent = Q.indexOf(q) + 1;
-    const name = document.createElement('span');
-    name.className = 'title-pink'; name.textContent = q.s;
-    b.append(n, name);
+    b.append(n, q.s);
     b.addEventListener('click', () => pick(i, true));
     li.append(b); ol.append(li);
   });
