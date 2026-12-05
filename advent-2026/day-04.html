@@ -137,6 +137,14 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 /* Spotify's own player stays visible under the record (their terms expect it); 30s preview when logged out */
 .spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
 .spotify iframe{display:block;border:0}
+/* Playlist of the songs they missed, numbered by track on the album; the one on the record is bold */
+.playlist{list-style:none;margin:0;padding:0;width:min(100%,360px);text-align:left}
+.track{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
+.track__n{width:1.6em;color:var(--muted);font-variant-numeric:tabular-nums}
+.track[aria-current="true"]{font-weight:700}
+.track[aria-current="true"] .track__n{color:#7A4E2E}
+.track:hover{background:rgba(246,242,236,.6)}
+.track:focus-visible{outline:3px solid #C9772E;outline-offset:2px;border-radius:6px}
 
 /* Result screen is centred: score, headline, what they missed, then the buttons */
 #done{text-align:center}
@@ -192,6 +200,7 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 <span class="record__label"><span class="record__title" id="recordTitle"></span><span class="record__icon" id="recordIcon" aria-hidden="true">▶</span></span>
 </button>
 <div class="spotify"><div id="spotify"></div></div>
+<ol class="playlist" id="playlist" hidden aria-label="Songs you missed"></ol>
 </div>
 </div>
 <div class="stack">
@@ -667,9 +676,10 @@ function answer(k) {
 
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
-/* "You missed “Guess”", or "You missed “Jamie” and 2 more"; first person for the share image and text */
+/* "You missed “Guess”" for one song, "You missed 3 songs" when there's a playlist; first person for the share image and text */
 const missText = (who) => correct === 11 ? who + ' didn’t miss a single one'
-  : who + ' missed “' + Q[missed[0]].s + '”' + (missed.length > 1 ? ' and ' + (missed.length - 1) + ' more' : '');
+  : missed.length === 1 ? who + ' missed “' + Q[missed[0]].s + '”'
+  : who + ' missed ' + (missed.length === 11 ? 'all 11' : missed.length + ' songs');
 
 function finish() {
   const tier = TIERS[correct];
@@ -678,7 +688,7 @@ function finish() {
   $('scoreLine').textContent = correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
   $('missLine').textContent = missText('You');
-  loadRecord(Q.find((q) => q.s === mySong()));
+  loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
   $('share').dataset.msg = msg;
   $('shareNote').hidden = true;
@@ -783,29 +793,60 @@ $('share').addEventListener('click', (e) => {
 /* THE RECORD
    Spotify's embed API gives us a small player we can control: tapping the record plays or pauses it,
    and the record spins while it plays. Logged-out listeners get Spotify's 30 second preview.
-   If Spotify can't load (offline, blocked), tapping the record opens the song on Spotify instead. */
+   Miss more than one song and they become a playlist: listed under the player, tap any to play it,
+   and when one ends the next starts. If Spotify can't load, tapping the record opens the song on Spotify. */
 let spotifyAPI = null, controller = null, pendingUri = null, trackUrl = '';
+let list = [], cur = 0, playNext = false, endHandled = false;
 window.onSpotifyIframeApiReady = (api) => { spotifyAPI = api; if (pendingUri) makeController(pendingUri); };
 function makeController(uri) {
   spotifyAPI.createController($('spotify'), { uri, width: '100%', height: 80 }, (c) => {
     controller = c;
+    c.addListener('ready', () => { if (playNext) { playNext = false; c.play(); } });
     c.addListener('playback_update', (e) => {
-      const playing = !e.data.isPaused;
+      /* At the end of a song (or a preview) Spotify doesn't say "paused": the position just reaches the length */
+      const d = e.data, ended = d.duration > 0 && d.position >= d.duration - 250, playing = !d.isPaused && !ended;
       $('record').classList.toggle('is-playing', playing);
       $('recordIcon').textContent = playing ? '❚❚' : '▶';
+      if (ended && !endHandled) {
+        endHandled = true;
+        if (cur < list.length - 1) pick(cur + 1, true);
+      }
     });
   });
 }
-function loadRecord(q) {
-  const uri = 'spotify:track:' + q.t;
+function pick(i, autoplay) {
+  cur = i;
+  const q = list[i], uri = 'spotify:track:' + q.t;
   trackUrl = 'https://open.spotify.com/track/' + q.t;
   $('recordTitle').textContent = clean(q.s);
   $('record').setAttribute('aria-label', 'Play “' + q.s + '”');
   $('record').classList.remove('is-playing');
   $('recordIcon').textContent = '▶';
-  if (controller) controller.loadUri(uri);
-  else if (spotifyAPI) makeController(uri);
+  [...$('playlist').querySelectorAll('.track')].forEach((t, k) => t.setAttribute('aria-current', k === i));
+  endHandled = false;
+  playNext = autoplay;
+  if (controller) {
+    controller.loadUri(uri);
+    /* In case Spotify doesn't announce it's ready again, start it anyway */
+    if (autoplay) setTimeout(() => { if (playNext) { playNext = false; controller.play(); } }, 1500);
+  } else if (spotifyAPI) makeController(uri);
   else pendingUri = uri;
+}
+function loadPlaylist(songs) {
+  list = songs;
+  const ol = $('playlist');
+  ol.innerHTML = '';
+  songs.forEach((q, i) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'track';
+    const n = document.createElement('span');
+    n.className = 'track__n'; n.textContent = Q.indexOf(q) + 1;
+    b.append(n, q.s);
+    b.addEventListener('click', () => pick(i, true));
+    li.append(b); ol.append(li);
+  });
+  ol.hidden = songs.length < 2;
+  pick(0, false);
 }
 $('record').addEventListener('click', () => {
   if (controller) controller.togglePlay();
