@@ -63,7 +63,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter{visibility:hidden}
 
 .app{position:relative;z-index:1;width:100%;max-width:calc(560px + 2 * var(--pad));margin:0 auto;flex:1;padding:24px var(--pad) 32px;display:flex;flex-direction:column}
-@media (min-width:900px){.app{max-width:calc(1120px + 2 * var(--pad));padding-bottom:56px}}
+@media (min-width:900px){.app{max-width:calc(var(--page-max,1120px) + 2 * var(--pad));padding-bottom:56px}}
 .card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
 /* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
 h1,h2{font-family:'Crosner','Rubik Wet Paint','Bricolage Grotesque',Inter,sans-serif;font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
@@ -77,11 +77,20 @@ p{margin:0}
 
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 #quiz{display:flex;flex-direction:column;gap:16px}
-.answers{display:flex;flex-direction:column;gap:10px}
-.ans,.btn{position:relative;isolation:isolate;display:flex;align-items:center;min-height:54px;padding:12px 18px;border:2px solid transparent;background:transparent;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
+.answers{display:flex;flex-direction:column;gap:var(--ans-gap,10px)}
+body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#qText{text-align:var(--q-align,left)}
+body[data-q-align="center"] #qText{text-align:center}
+/* Answer font choices (from the ?tune panel); Inter is the default */
+body[data-ans-font="crosner"] .ans{font-family:Crosner,"Rubik Wet Paint",sans-serif;font-weight:400}
+body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-weight:400}
+body[data-ans-font="bricolage"] .ans{font-family:"Bricolage Grotesque",Inter,sans-serif}
+.ans,.btn{position:relative;isolation:isolate;display:flex;align-items:center;min-height:54px;}
+.ans{min-height:var(--ans-h,54px)}
+.ans,.btn{padding:12px 18px;border:2px solid transparent;background:transparent;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
 /* Hand-made shapes: uneven corners plus a noise warp on the edge, a little different for each button */
 .ans::before,.btn::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#FFFDFA;border:2px solid var(--ink);border-radius:22px 34px 26px 38px / 32px 22px 36px 26px;filter:url(#wobble)}
-.ans:nth-child(3n+2)::before,#copy::before{border-radius:34px 20px 38px 24px / 24px 34px 26px 36px;filter:url(#wobble2)}
+.ans:nth-child(3n+2)::before{border-radius:34px 20px 38px 24px / 24px 34px 26px 36px;filter:url(#wobble2)}
 .ans:nth-child(3n)::before,#again::before{border-radius:28px 38px 20px 32px / 36px 26px 32px 22px;filter:url(#wobble3)}
 .ans:hover::before,.btn:not(.dark):hover::before{background:#fff}
 .ans:focus-visible,.btn:focus-visible{outline:3px solid #C9772E;outline-offset:2px}
@@ -103,9 +112,13 @@ p{margin:0}
 /* Wide screens: question (or result) on the left, answers (or share buttons) on the right, centred in the window */
 @media (min-width:900px){
   #quiz,#done{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:clamp(48px,6vw,96px);row-gap:16px;align-items:center;align-content:center}
+  #quiz{grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px))}
+  body[data-layout="stacked"] #quiz{grid-template-columns:minmax(0,1fr);row-gap:24px}
+  body[data-layout="stacked"] #quiz .card{grid-row:auto}
+  body[data-layout="stacked"] #quiz .answers,body[data-layout="stacked"] #quiz .fb{grid-column:1}
   #quiz .card{grid-row:1 / span 2;gap:20px}
   #quiz .answers,#quiz .fb{grid-column:2}
-  .answers{gap:12px}
+  .answers{gap:var(--ans-gap,12px)}
   /* Keep a line for the feedback so the answers don't jump when it appears */
   .fb,.fb:empty{display:block;min-height:1.9em;font-size:16px}
   .result{margin-top:0}
@@ -140,8 +153,7 @@ p{margin:0}
 </div>
 <div class="stack">
 <a class="btn dark" id="shareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener">Share on X</a>
-<button class="btn" id="copy" type="button">Copy my result</button>
-<p class="small" id="copyText" hidden style="user-select:all"></p>
+<p class="small" id="shareNote" hidden>Your result image is saved. Add it to your post on X.</p>
 <button class="btn" id="again" type="button">Wash off and play again</button>
 <p class="small">Day 4 of my advent of making. A fan project, not affiliated with Remi Wolf.</p>
 </div>
@@ -149,50 +161,96 @@ p{margin:0}
 </main>
 
 <style>
-/* Text size controls, for tuning only. Open the page with ?tune at the end of the address to see them. */
-.sizer{position:fixed;right:16px;bottom:16px;z-index:5;width:min(300px,calc(100vw - 32px));padding:4px 16px 12px;border:2px solid var(--ink);border-radius:16px;background:#FFFDFA;font-size:13px;box-shadow:0 6px 24px rgba(30,20,12,.18)}
+/* Tuning panel, for designing only. Open the page with ?tune at the end of the address to see it. */
+.sizer{position:fixed;right:16px;bottom:16px;z-index:5;width:min(330px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:4px 16px 12px;border:2px solid var(--ink);border-radius:16px;background:#FFFDFA;font-size:13px;box-shadow:0 6px 24px rgba(30,20,12,.18)}
 .sizer summary{min-height:40px;display:flex;align-items:center;font-weight:600;cursor:pointer;list-style:none}
 .sizer summary::-webkit-details-marker{display:none}
-.sizer label{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3em;align-items:center;gap:8px;min-height:36px;font-weight:500}
+.sizer h3{margin:12px 0 2px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sizer h3 small{font-weight:500;letter-spacing:0;text-transform:none}
+.sizer label{display:grid;grid-template-columns:8.6em minmax(0,1fr) 3.4em;align-items:center;gap:8px;min-height:34px;font-weight:500}
 .sizer input{width:100%;accent-color:#5A3A22}
+.sizer select{grid-column:2 / 4;min-height:30px;font:inherit;border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:0 6px}
 .sizer output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
-.sizer .row{display:flex;gap:8px;margin-top:8px}
+.sizer .row{display:flex;gap:8px;margin-top:10px}
 .sizer button{flex:1;min-height:36px;border:1.5px solid var(--ink);border-radius:10px;background:#fff;font-weight:600;font-size:13px;cursor:pointer}
 </style>
 <details class="sizer" id="sizer" open hidden>
-<summary>Text size</summary>
-<label>Title <input type="range" data-var="--size-title" data-of="introTitle" min="20" max="140" step="1"><output></output></label>
-<label>Questions <input type="range" data-var="--size-question" data-of="qText" min="16" max="80" step="1"><output></output></label>
-<label>Result <input type="range" data-var="--size-result" data-of="tierText" min="20" max="140" step="1"><output></output></label>
-<label>Buttons <input type="range" data-var="--size-button" data-of="start" min="12" max="28" step="1"><output></output></label>
-<label>Wobble <input type="range" id="wobbleIn" min="0" max="24" step="1"><output></output></label>
+<summary>Tune</summary>
+<div id="sizerBody"></div>
 <div class="row"><button type="button" id="sizerCopy">Copy values</button><button type="button" id="sizerReset">Reset</button></div>
 </details>
 <script>
 if (new URLSearchParams(location.search).has('tune')) {
-  const panel = document.getElementById('sizer'), root = document.documentElement, KEY = 'day4-text-sizes-v2';
+  const panel = document.getElementById('sizer'), body = document.getElementById('sizerBody');
+  const root = document.documentElement, KEY = 'day4-text-sizes-v2';
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-  const inputs = [...panel.querySelectorAll('input[data-var]')];
-  const wob = document.getElementById('wobbleIn'), maps = document.querySelectorAll('.wobbleMap');
-  const setWob = (v) => { maps.forEach((m) => m.setAttribute('scale', v)); wob.value = v; wob.nextElementSibling.textContent = v; };
-  setWob(saved.wobble ?? 7);
-  wob.addEventListener('input', () => { setWob(+wob.value); saved.wobble = +wob.value; localStorage.setItem(KEY, JSON.stringify(saved)); });
-  for (const [k, v] of Object.entries(saved)) if (k.startsWith('--')) root.style.setProperty(k, v + 'px');
-  /* Each slider starts at the size that element is showing right now */
-  const sync = () => inputs.forEach((i) => { i.value = Math.round(parseFloat(getComputedStyle(document.getElementById(i.dataset.of)).fontSize)); i.nextElementSibling.textContent = i.value; });
+  const maps = document.querySelectorAll('.wobbleMap');
+  /* Crosner has no apostrophes or hyphens, so answers set in it drop them (same rule as the questions) */
+  const clean = (t) => t.replace(/['’]/g, '').replace(/-/g, ' ');
+  const retext = () => document.querySelectorAll('#answers .ans').forEach((b) => {
+    if (b.dataset.text) b.textContent = document.body.dataset.ansFont === 'crosner' ? clean(b.dataset.text) : b.dataset.text;
+  });
+  /* Every control: a CSS variable (var), a page setting (attr), or something custom (apply) */
+  const CTRL = [
+    { head: 'Text size' },
+    { label: 'Title', key: '--size-title', unit: 'px', min: 20, max: 160, of: 'introTitle' },
+    { label: 'Question', key: '--size-question', unit: 'px', min: 16, max: 140, of: 'qText' },
+    { label: 'Result', key: '--size-result', unit: 'px', min: 20, max: 160, of: 'tierText' },
+    { label: 'Answers', key: '--size-button', unit: 'px', min: 12, max: 48, of: 'start' },
+    { head: 'Quiz layout', note: 'side by side applies at 900px+' },
+    { label: 'Layout', key: 'layout', attr: 'layout', options: [['split', 'Side by side'], ['stacked', 'Stacked']], def: 'split' },
+    { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 53 },
+    { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 77 },
+    { label: 'Page width', key: '--page-max', unit: 'px', min: 600, max: 1800, step: 10, def: 1120 },
+    { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['left', 'Left'], ['center', 'Centre']], def: 'left' },
+    { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
+    { label: 'Answer spacing', key: '--ans-gap', unit: 'px', min: 0, max: 48, def: 12 },
+    { label: 'Answer height', key: '--ans-h', unit: 'px', min: 40, max: 140, def: 54 },
+    { head: 'Answers' },
+    { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['inter', 'Inter'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint'], ['bricolage', 'Bricolage Grotesque']], def: 'inter', after: retext },
+    { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 7, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
+  ];
+  const set = (c, v) => {
+    if (c.apply) c.apply(v);
+    else if (c.attr) document.body.dataset[c.attr] = v;
+    else root.style.setProperty(c.key, v + c.unit);
+    if (c.after) c.after();
+  };
+  const current = (c) => c.of ? Math.round(parseFloat(getComputedStyle(document.getElementById(c.of)).fontSize)) : c.def;
+  for (const c of CTRL) {
+    if (c.head) { const h = document.createElement('h3'); h.textContent = c.head + ' '; if (c.note) { const s = document.createElement('small'); s.textContent = '(' + c.note + ')'; h.append(s); } body.append(h); continue; }
+    const l = document.createElement('label');
+    l.append(c.label);
+    if (c.options) {
+      c.el = document.createElement('select');
+      for (const [v, t] of c.options) c.el.add(new Option(t, v));
+      l.append(c.el);
+    } else {
+      c.el = Object.assign(document.createElement('input'), { type: 'range', min: c.min, max: c.max, step: c.step || 1 });
+      c.out = document.createElement('output');
+      l.append(c.el, c.out);
+    }
+    body.append(l);
+    if (c.key in saved) set(c, saved[c.key]);
+    c.el.addEventListener('input', () => {
+      const v = c.options ? c.el.value : +c.el.value;
+      set(c, v); if (c.out) c.out.textContent = v + (c.unit || '');
+      saved[c.key] = v; localStorage.setItem(KEY, JSON.stringify(saved));
+    });
+  }
+  const controls = CTRL.filter((c) => !c.head);
+  const sync = () => controls.forEach((c) => { c.el.value = c.key in saved ? saved[c.key] : current(c); if (c.out) c.out.textContent = c.el.value + (c.unit || ''); });
   sync();
-  inputs.forEach((i) => i.addEventListener('input', () => {
-    root.style.setProperty(i.dataset.var, i.value + 'px');
-    i.nextElementSibling.textContent = i.value;
-    saved[i.dataset.var] = +i.value; localStorage.setItem(KEY, JSON.stringify(saved));
-  }));
+  /* Answers get re-drawn for each question, so keep their font text in step */
+  new MutationObserver(retext).observe(document.getElementById('answers'), { childList: true });
   document.getElementById('sizerReset').addEventListener('click', () => {
-    inputs.forEach((i) => root.style.removeProperty(i.dataset.var));
+    for (const c of controls) { if (c.attr) delete document.body.dataset[c.attr]; else if (!c.apply) root.style.removeProperty(c.key); }
     for (const k in saved) delete saved[k];
-    localStorage.removeItem(KEY); sync(); setWob(7);
+    localStorage.removeItem(KEY);
+    maps.forEach((m) => m.setAttribute('scale', 7)); retext(); sync();
   });
   document.getElementById('sizerCopy').addEventListener('click', async (e) => {
-    const text = inputs.map((i) => i.parentElement.firstChild.textContent.trim() + ' ' + i.value + 'px').join(', ') + ', Wobble ' + wob.value + ' (at ' + innerWidth + 'px wide)';
+    const text = controls.map((c) => c.label + ' ' + (c.options ? c.el.selectedOptions[0].text : c.el.value + (c.unit || ''))).join(', ') + ' (at ' + innerWidth + 'px wide)';
     try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch (err) { e.target.textContent = 'Couldn’t copy'; }
     setTimeout(() => { e.target.textContent = 'Copy values'; }, 1500);
   });
@@ -289,11 +347,17 @@ attribute vec3 aColor; attribute vec4 aMisc;
 uniform vec2 uRes; uniform float uTime;
 varying vec2 vUv; varying vec3 vColor; varying vec3 vMisc; varying float vGrow;
 void main(){
-  float t = clamp((uTime - aMisc.w) / 520.0, 0.0, 1.0);
-  float u = t - 1.0;
-  float e = t <= 0.0 ? 0.0 : 1.0 + 2.70158 * u * u * u + 1.70158 * u * u;
+  /* Splat, not bounce: it hits in 140ms already at most of its size, squashed along a random axis,
+     then the squash relaxes and the mud creeps out a little as it settles. Nothing overshoots. */
+  float age = uTime - aMisc.w;
+  float t = clamp(age / 140.0, 0.0, 1.0);
+  float hit = 1.0 - pow(1.0 - t, 4.0);
+  float settle = 1.0 - pow(1.0 - clamp(age / 380.0, 0.0, 1.0), 3.0);
+  float creep = 1.0 - pow(1.0 - clamp(age / 900.0, 0.0, 1.0), 2.0);
+  float e = t <= 0.0 ? 0.0 : mix(0.55, 0.95, hit) + 0.05 * creep;
+  vec2 squash = mix(vec2(1.22, 0.82), vec2(1.0), settle);
   vGrow = t;
-  vec2 c = aCorner * aSize * 1.9 * e;
+  vec2 c = aCorner * aSize * 1.9 * e * squash;
   float cs = cos(aRot), sn = sin(aRot);
   c = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
   vec2 clip = (aCenter + c) / uRes * 2.0 - 1.0;
@@ -463,8 +527,9 @@ function draw2d(now) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.fillStyle = '#F6F2EC'; c.fillRect(0, 0, size[0], size[1]);
   for (const s of visible()) {
-    const t = Math.min(1, Math.max(0, (now - s.birth) / 520)); if (!t) continue;
-    const r = Math.max(s.rx, s.ry) * 1.2 * t, col = s.c.map((v) => Math.round(v * 255)).join(',');
+    const age = now - s.birth; if (age <= 0) continue;
+    const e = 0.55 + 0.4 * (1 - Math.pow(1 - Math.min(1, age / 140), 4)) + 0.05 * (1 - Math.pow(1 - Math.min(1, age / 900), 2));
+    const r = Math.max(s.rx, s.ry) * 1.2 * e, col = s.c.map((v) => Math.round(v * 255)).join(',');
     const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
     g.addColorStop(0, 'rgba(' + col + ',1)'); g.addColorStop(0.6, 'rgba(' + col + ',0.9)'); g.addColorStop(1, 'rgba(' + col + ',0)');
     c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, r, 0, 6.283); c.fill();
@@ -474,7 +539,7 @@ function draw2d(now) {
 let raf = 0;
 function loop(now) {
   draw(now);
-  raf = now < lastBirth + 560 ? requestAnimationFrame(loop) : 0;
+  raf = now < lastBirth + 960 ? requestAnimationFrame(loop) : 0;
 }
 function kick() { if (!raf) raf = requestAnimationFrame(loop); }
 
@@ -514,7 +579,7 @@ function renderQuestion() {
   box.innerHTML = '';
   q.a.forEach((t, k) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.className = 'ans'; b.textContent = t;
+    b.type = 'button'; b.className = 'ans'; b.dataset.text = t; b.textContent = document.body.dataset.ansFont === 'crosner' ? clean(t) : t;
     b.addEventListener('click', () => answer(k));
     box.appendChild(b);
   });
@@ -542,9 +607,8 @@ function finish() {
   $('tierLine').textContent = LINES[correct];
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. How deep are you?';
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(msg);
-  $('copy').dataset.msg = msg;
-  $('copy').textContent = 'Copy my result';
-  $('copyText').hidden = true;
+  $('shareX').dataset.msg = msg;
+  $('shareNote').hidden = true;
 }
 
 function start() {
@@ -556,13 +620,95 @@ function start() {
   $('answers').firstChild.focus({ preventScroll: true });
 }
 
+/* SHARE CARD
+   X can't take an image through a link, so the button makes a 1080x1080 PNG of the result:
+   the player's own mud as the background, their tier in Crosner on a wiped-clean patch.
+   Phones (and Safari) open the share sheet with the image attached; elsewhere the image
+   downloads and X opens in a new tab with the text filled in, ready for the image. */
+const CARD = 1080;
+const shareHead = (c) => c === 0 ? 'I am squeaky clean'
+  : c === 11 ? 'I am Covered In Mud'
+  : TIERS[c] === 'Splashed' ? 'I got splashed with Mud'
+  : 'I am ' + TIERS[c].toLowerCase() + ' in Mud';
+function wrapLines(ctx, text, max) {
+  const lines = [];
+  let line = '';
+  for (const w of text.split(' ')) {
+    const t = line ? line + ' ' + w : w;
+    if (line && ctx.measureText(t).width > max) { lines.push(line); line = w; } else line = t;
+  }
+  lines.push(line);
+  return lines;
+}
+/* Paper halo first (wipes the mud back), then the ink, with a soft airbrushed edge */
+function haloText(ctx, text, x, y, halo, inkBlur) {
+  ctx.save();
+  ctx.fillStyle = '#F6F2EC'; ctx.shadowColor = '#F6F2EC';
+  for (const b of halo) { ctx.shadowBlur = b; ctx.fillText(text, x, y); }
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = '#1E140C'; ctx.shadowColor = 'rgba(30,20,12,.55)'; ctx.shadowBlur = inkBlur;
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+function makeCard() {
+  const c = document.createElement('canvas');
+  c.width = c.height = CARD;
+  const ctx = c.getContext('2d');
+  /* The mud: redraw the WebGL canvas and copy it in the same moment, cropped to a centred square */
+  ctx.fillStyle = '#F6F2EC'; ctx.fillRect(0, 0, CARD, CARD);
+  draw(performance.now());
+  const side = Math.min(canvas.width, canvas.height);
+  ctx.drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, CARD, CARD);
+  /* A soft wiped patch in the middle so the words always read, even at 11/11 */
+  const g = ctx.createRadialGradient(CARD / 2, CARD / 2, 60, CARD / 2, CARD / 2, 560);
+  g.addColorStop(0, 'rgba(246,242,236,.92)'); g.addColorStop(.6, 'rgba(246,242,236,.6)'); g.addColorStop(1, 'rgba(246,242,236,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, CARD, CARD);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  /* Wordmark */
+  ctx.font = '72px Crosner, "Rubik Wet Paint", sans-serif';
+  haloText(ctx, 'mud.', CARD / 2, 150, [24, 48], 3);
+  /* Headline: as big as fits in three lines */
+  const head = shareHead(correct);
+  let size = 180, lines;
+  do {
+    ctx.font = size + 'px Crosner, "Rubik Wet Paint", sans-serif';
+    if ('wordSpacing' in ctx) ctx.wordSpacing = Math.round(size * .12) + 'px';
+    lines = wrapLines(ctx, head, 900);
+    size -= 6;
+  } while (lines.length > 3 && size > 80);
+  size += 6;
+  const lh = size * 1.05, top = CARD / 2 - (lines.length - 1) * lh / 2 + size * .3;
+  lines.forEach((l, i) => haloText(ctx, l, CARD / 2, top + i * lh, [30, 60], 4));
+  if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
+  /* Score and the album, in Inter */
+  ctx.font = '600 40px Inter, system-ui, sans-serif';
+  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 170, [16, 32], 0);
+  ctx.font = '500 32px Inter, system-ui, sans-serif';
+  haloText(ctx, 'How deep are you?', CARD / 2, CARD - 112, [16, 32], 0);
+  return c.toDataURL('image/png');
+}
+function dataUrlToFile(url, name) {
+  const bin = atob(url.split(',')[1]), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new File([bytes], name, { type: 'image/png' });
+}
+$('shareX').addEventListener('click', (e) => {
+  const url = makeCard(), file = dataUrlToFile(url, 'how-muddy-are-you.png'), msg = e.currentTarget.dataset.msg || '';
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    e.preventDefault();
+    navigator.share({ files: [file], text: msg }).catch(() => {});
+    return;
+  }
+  /* No share sheet: save the image, and let the link carry on to X with the text filled in */
+  const a = document.createElement('a');
+  a.href = url; a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  $('shareNote').hidden = false;
+});
+
 $('start').addEventListener('click', start);
 $('again').addEventListener('click', start);
-$('copy').addEventListener('click', async (e) => {
-  const b = e.currentTarget;
-  try { await navigator.clipboard.writeText(b.dataset.msg || ''); b.textContent = 'Copied'; }
-  catch (err) { b.textContent = 'Couldn’t copy. Select it below.'; $('copyText').textContent = b.dataset.msg || ''; $('copyText').hidden = false; }
-});
 
 /* Rebuild the mud only for real size changes, not the phone address bar sliding */
 let rt = null;
