@@ -206,6 +206,10 @@ body[data-mud="full"] .meta,body[data-mud="full"] .small{color:#FFFDFA}
    so it reads as a label, not something to tap. Ink on pink is 6.7:1, readable on paper and on any mud. */
 #scoreLine{position:relative;isolation:isolate;display:inline-block;margin-bottom:clamp(4px,1vw,12px);padding:7px 20px 8px;color:var(--ink);text-shadow:none;font-size:clamp(15px,1.4vw,18px);font-weight:700}
 #scoreLine::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--pink);border-radius:30px 18px 26px 16px / 18px 28px 16px 26px;filter:url(#wobble2)}
+/* The reveal's "Splat. You got it" line gets the same kind of label in clay (the record label's colour),
+   so it doesn't compete with the pink answer below. Cream on clay is 5.9:1. */
+#kicker{position:relative;isolation:isolate;align-self:center;padding:6px 18px 7px;margin-bottom:clamp(2px,.6vw,8px);color:var(--paper);text-shadow:none}
+#kicker::before{content:"";position:absolute;inset:0;z-index:-1;background:#7A4E2E;border-radius:18px 30px 16px 28px / 28px 18px 26px 16px;filter:url(#wobble)}
 body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 .airbrush{color:var(--ink)}
 [hidden]{display:none!important}
