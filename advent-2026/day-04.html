@@ -184,7 +184,7 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 
 <section id="done" hidden>
 <div class="card result">
-<p class="meta"><span id="scoreLine">You scored 0 / 11. You're…</span></p>
+<p class="meta"><span id="scoreLine">0 / 11. You’re…</span></p>
 <h2 class="tierH airbrush" id="tierText"></h2>
 <p class="song" id="missLine"></p>
 <div class="player">
@@ -675,7 +675,7 @@ function finish() {
   const tier = TIERS[correct];
   $('counter').textContent = 'Done';
   show('done');
-  $('scoreLine').textContent = 'You scored ' + correct + ' / 11. You’re…';
+  $('scoreLine').textContent = correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
   $('missLine').textContent = missText('You');
   loadRecord(Q.find((q) => q.s === mySong()));
