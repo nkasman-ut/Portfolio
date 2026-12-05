@@ -28,7 +28,7 @@ button,a.btn{font:inherit;color:inherit}
 .mud{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:block}
 </style>
 <canvas class="mud" id="mud" aria-hidden="true"></canvas>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="wobble" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="4"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble2" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="11"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble3" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="23"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="wobble" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="4"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble2" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="11"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="wobble3" x="-5%" y="-25%" width="110%" height="150%"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="1" seed="23"/><feDisplacementMap class="wobbleMap" in="SourceGraphic" scale="16" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 
 
 <style>
@@ -77,16 +77,19 @@ p{margin:0}
 
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 #quiz{display:flex;flex-direction:column;gap:16px}
-.answers{display:flex;flex-direction:column;gap:var(--ans-gap,10px)}
-body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+/* Answers share one width, set by the longest answer in the quiz (measured in the script), so they never jump between questions */
+.answers{display:flex;flex-direction:column;gap:var(--ans-gap,clamp(10px,2.2vw,26px));width:min(100%,var(--ans-w,100%));align-self:flex-start;justify-self:start}
+body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,calc(2 * var(--ans-w,50%) + var(--ans-gap,26px)))}
+body[data-q-align="center"] .answers{align-self:center;justify-self:center}
 #qText{text-align:var(--q-align,left)}
 body[data-q-align="center"] #qText{text-align:center}
 /* Answer font choices (from the ?tune panel); Inter is the default */
 body[data-ans-font="crosner"] .ans{font-family:Crosner,"Rubik Wet Paint",sans-serif;font-weight:400}
 body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-weight:400}
-body[data-ans-font="bricolage"] .ans{font-family:"Bricolage Grotesque",Inter,sans-serif}
+.ans{font-family:"Bricolage Grotesque",Inter,sans-serif}
+body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 .ans,.btn{position:relative;isolation:isolate;display:flex;align-items:center;min-height:54px;}
-.ans{min-height:var(--ans-h,54px)}
+.ans{min-height:var(--ans-h,clamp(54px,6vw,70px))}
 .ans,.btn{padding:12px 18px;border:2px solid transparent;background:transparent;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
 /* Hand-made shapes: uneven corners plus a noise warp on the edge, a little different for each button */
 .ans::before,.btn::before{content:"";position:absolute;inset:-2px;z-index:-1;background:#FFFDFA;border:2px solid var(--ink);border-radius:22px 34px 26px 38px / 32px 22px 36px 26px;filter:url(#wobble)}
@@ -115,13 +118,12 @@ body[data-ans-font="bricolage"] .ans{font-family:"Bricolage Grotesque",Inter,san
 /* Wide screens: question (or result) on the left, answers (or share buttons) on the right, centred in the window */
 @media (min-width:900px){
   #quiz,#done{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:clamp(48px,6vw,96px);row-gap:16px;align-items:center;align-content:center}
-  #quiz{grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px))}
-  body[data-layout="stacked"] #quiz{grid-template-columns:minmax(0,1fr);row-gap:24px}
-  body[data-layout="stacked"] #quiz .card{grid-row:auto}
-  body[data-layout="stacked"] #quiz .answers,body[data-layout="stacked"] #quiz .fb{grid-column:1}
-  #quiz .card{grid-row:1 / span 2;gap:20px}
-  #quiz .answers,#quiz .fb{grid-column:2}
-  .answers{gap:var(--ans-gap,12px)}
+  #quiz{grid-template-columns:minmax(0,1fr);row-gap:24px}
+  #quiz .card{gap:20px}
+  /* Side by side (a ?tune option): question on the left, answers on the right */
+  body[data-layout="split"] #quiz{grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px));row-gap:16px}
+  body[data-layout="split"] #quiz .card{grid-row:1 / span 2}
+  body[data-layout="split"] #quiz .answers,body[data-layout="split"] #quiz .fb{grid-column:2}
   /* Keep a line for the feedback so the answers don't jump when it appears */
   .fb,.fb:empty{display:block;min-height:1.9em;font-size:16px}
   .result{margin-top:0}
@@ -202,17 +204,17 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Result', key: '--size-result', unit: 'px', min: 20, max: 160, of: 'tierText' },
     { label: 'Answers', key: '--size-button', unit: 'px', min: 12, max: 48, of: 'start' },
     { head: 'Quiz layout', note: 'side by side applies at 900px+' },
-    { label: 'Layout', key: 'layout', attr: 'layout', options: [['split', 'Side by side'], ['stacked', 'Stacked']], def: 'split' },
-    { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 53 },
-    { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 77 },
+    { label: 'Layout', key: 'layout', attr: 'layout', options: [['split', 'Side by side'], ['stacked', 'Stacked']], def: 'stacked' },
+    { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 47 },
+    { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 72 },
     { label: 'Page width', key: '--page-max', unit: 'px', min: 600, max: 1800, step: 10, def: 1120 },
     { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['left', 'Left'], ['center', 'Centre']], def: 'left' },
     { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
-    { label: 'Answer spacing', key: '--ans-gap', unit: 'px', min: 0, max: 48, def: 12 },
-    { label: 'Answer height', key: '--ans-h', unit: 'px', min: 40, max: 140, def: 54 },
+    { label: 'Answer spacing', key: '--ans-gap', unit: 'px', min: 0, max: 48, def: 26 },
+    { label: 'Answer height', key: '--ans-h', unit: 'px', min: 40, max: 140, def: 70 },
     { head: 'Answers' },
-    { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['inter', 'Inter'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint'], ['bricolage', 'Bricolage Grotesque']], def: 'inter', after: retext },
-    { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 7, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
+    { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['inter', 'Inter'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint'], ['bricolage', 'Bricolage Grotesque']], def: 'bricolage', after: retext },
+    { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 16, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
   ];
   const set = (c, v) => {
     if (c.apply) c.apply(v);
@@ -240,6 +242,7 @@ if (new URLSearchParams(location.search).has('tune')) {
       const v = c.options ? c.el.value : +c.el.value;
       set(c, v); if (c.out) c.out.textContent = v + (c.unit || '');
       saved[c.key] = v; localStorage.setItem(KEY, JSON.stringify(saved));
+      window.__sizeAnswers?.();
     });
   }
   const controls = CTRL.filter((c) => !c.head);
@@ -251,7 +254,7 @@ if (new URLSearchParams(location.search).has('tune')) {
     for (const c of controls) { if (c.attr) delete document.body.dataset[c.attr]; else if (!c.apply) root.style.removeProperty(c.key); }
     for (const k in saved) delete saved[k];
     localStorage.removeItem(KEY);
-    maps.forEach((m) => m.setAttribute('scale', 7)); retext(); sync();
+    maps.forEach((m) => m.setAttribute('scale', 16)); retext(); sync(); window.__sizeAnswers?.();
   });
   document.getElementById('sizerCopy').addEventListener('click', async (e) => {
     const text = controls.map((c) => c.label + ' ' + (c.options ? c.el.selectedOptions[0].text : c.el.value + (c.unit || ''))).join(', ') + ' (at ' + innerWidth + 'px wide)';
@@ -575,8 +578,26 @@ initGL();
 let idx = 0, correct = 0, missed = [];
 const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; document.body.dataset.screen = id; };
 
+function sizeAnswers() {
+  const probe = document.createElement('button');
+  probe.className = 'ans';
+  probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;width:max-content';
+  document.body.appendChild(probe);
+  let w = 0;
+  for (const q of Q) for (const t of q.a) {
+    probe.textContent = document.body.dataset.ansFont === 'crosner' ? clean(t) : t;
+    w = Math.max(w, probe.getBoundingClientRect().width);
+  }
+  probe.remove();
+  document.documentElement.style.setProperty('--ans-w', Math.ceil(w) + 'px');
+}
+window.__sizeAnswers = sizeAnswers;
+document.fonts.ready.then(sizeAnswers);
+document.fonts.addEventListener('loadingdone', sizeAnswers);
+
 function renderQuestion() {
   const q = Q[idx];
+  sizeAnswers();
   $('counter').textContent = (idx + 1) + ' / 11';
   $('qText').textContent = clean(q.q);
   const box = $('answers');
@@ -633,7 +654,7 @@ function start() {
 /* SHARE CARD
    X can't take an image through a link, so the button makes a 1080x1080 PNG of the result:
    the player's own mud as the background, their tier in Crosner on a wiped-clean patch.
-   Phones (and Safari) open the share sheet with the image attached; elsewhere the image
+   Phones open the share sheet with the image attached (X is in it); on a computer the image
    downloads and X opens in a new tab with the text filled in, ready for the image. */
 const CARD = 1080;
 const shareHead = (c) => c === 0 ? 'I am squeaky clean'
@@ -707,7 +728,8 @@ function dataUrlToFile(url, name) {
 }
 $('shareX').addEventListener('click', (e) => {
   const url = makeCard(), file = dataUrlToFile(url, 'how-muddy-are-you.png'), msg = e.currentTarget.dataset.msg || '';
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  /* Share sheet only on phones, where X is in it. On a computer (the Mac sheet has no X) go straight to X. */
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
     e.preventDefault();
     navigator.share({ files: [file], text: msg }).catch(() => {});
     return;
