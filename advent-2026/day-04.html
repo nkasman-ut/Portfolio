@@ -108,6 +108,9 @@ body[data-ans-font="bricolage"] .ans{font-family:"Bricolage Grotesque",Inter,san
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:auto}
 .tierH{font-size:var(--size-result,var(--result-auto));line-height:1}
 .result{margin-top:clamp(40px,14vh,150px)}
+/* The song picked from their answers: the first one they missed, or the title track for 11/11 */
+.song{display:flex;flex-direction:column;gap:2px;margin-top:10px}
+.song strong{font-size:clamp(20px,2vw,26px);font-weight:600}
 
 /* Wide screens: question (or result) on the left, answers (or share buttons) on the right, centred in the window */
 @media (min-width:900px){
@@ -150,6 +153,7 @@ body[data-ans-font="bricolage"] .ans{font-family:"Bricolage Grotesque",Inter,san
 <p class="meta" style="justify-content:flex-start"><span id="scoreLine">You scored 0 / 11. You're…</span></p>
 <h2 class="tierH airbrush" id="tierText"></h2>
 <p id="tierLine"></p>
+<p class="song"><span class="small" id="songLabel">Your next listen</span><strong id="songName"></strong></p>
 </div>
 <div class="stack">
 <a class="btn dark" id="shareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener">Share on X</a>
@@ -568,7 +572,7 @@ function layout() {
 
 initGL();
 /* Quiz */
-let idx = 0, correct = 0;
+let idx = 0, correct = 0, missed = [];
 const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; document.body.dataset.screen = id; };
 
 function renderQuestion() {
@@ -588,7 +592,7 @@ function renderQuestion() {
 function answer(k) {
   if (idx >= Q.length) return;
   const q = Q[idx], ok = k === q.r;
-  if (ok) { correct++; setLevel(correct, !calm.matches); }
+  if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
   $('fb').textContent = ok ? 'Splat. That one’s from “' + q.s + '.”' : 'Clean miss. It was ' + lowerArticle(q.a[q.r]) + ', from “' + q.s + '.”';
   idx++;
   if (idx < 11) { renderQuestion(); $('answers').firstChild.focus({ preventScroll: true }); }
@@ -598,6 +602,9 @@ function answer(k) {
   }
 }
 
+/* Their song: the first song they missed, in album order. A perfect run gets the title track. */
+const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
+
 function finish() {
   const tier = TIERS[correct];
   $('counter').textContent = 'Done';
@@ -605,14 +612,17 @@ function finish() {
   $('scoreLine').textContent = 'You scored ' + correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
   $('tierLine').textContent = LINES[correct];
-  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. How deep are you?';
+  const song = mySong();
+  $('songLabel').textContent = correct === 11 ? 'Your song' : 'Your next listen, the first one you missed';
+  $('songName').textContent = '“' + song + '”';
+  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + (correct === 11 ? 'My song: “' : 'My next listen: “') + song + '.” How deep are you?';
   $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(msg);
   $('shareX').dataset.msg = msg;
   $('shareNote').hidden = true;
 }
 
 function start() {
-  idx = 0; correct = 0;
+  idx = 0; correct = 0; missed = [];
   setLevel(0, false);
   $('fb').textContent = '';
   show('quiz');
@@ -682,10 +692,12 @@ function makeCard() {
   lines.forEach((l, i) => haloText(ctx, l, CARD / 2, top + i * lh, [30, 60], 4));
   if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
   /* Score and the album, in Inter */
-  ctx.font = '600 40px Inter, system-ui, sans-serif';
-  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 170, [16, 32], 0);
   ctx.font = '500 32px Inter, system-ui, sans-serif';
-  haloText(ctx, 'How deep are you?', CARD / 2, CARD - 112, [16, 32], 0);
+  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 214, [16, 32], 0);
+  ctx.font = '600 44px Inter, system-ui, sans-serif';
+  haloText(ctx, (correct === 11 ? 'My song: “' : 'My next listen: “') + mySong() + '”', CARD / 2, CARD - 156, [16, 32], 0);
+  ctx.font = '500 30px Inter, system-ui, sans-serif';
+  haloText(ctx, 'How deep are you?', CARD / 2, CARD - 96, [16, 32], 0);
   return c.toDataURL('image/png');
 }
 function dataUrlToFile(url, name) {
