@@ -3,7 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How Muddy Are You?</title>
+<title>Covered in Mud Quiz</title>
+<meta name="description" content="How well do you know Remi Wolf’s Mud? Every right answer lands a splat. How deep are you?">
+<link rel="canonical" href="https://natkasman.com/advent-2026/day-04-mud">
+<!-- Link previews on X, Threads, iMessage and the rest: one fixed card for everyone -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nathalia Kasman">
+<meta property="og:title" content="Covered in Mud Quiz">
+<meta property="og:description" content="How well do you know Remi Wolf’s Mud? Every right answer lands a splat. How deep are you?">
+<meta property="og:url" content="https://natkasman.com/advent-2026/day-04-mud">
+<meta property="og:image" content="https://natkasman.com/advent-2026/day-04/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cream paper splattered with brown mud, with the words How deep in the Mud are you? in graffiti lettering">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -158,7 +171,8 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* A thin dark berry outline round the pink, like a graffiti fill and outline: the outline gives contrast on paper and light mud
    (11:1 on paper, 3:1+ on the light muds),
    the pink gives it on dark mud. paint-order puts the stroke behind the fill, so only its outer half shows. */
-#answerText{color:var(--pink);text-shadow:none;-webkit-text-stroke:max(3px,.045em) var(--berry);paint-order:stroke fill}
+/* The result headline on the last screen matches it */
+#answerText,#tierText{color:var(--pink);text-shadow:none;-webkit-text-stroke:max(3px,.045em) var(--berry);paint-order:stroke fill}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -183,10 +197,15 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
 .spotify iframe{display:block;border:0}
 /* Playlist of the songs they missed, in album order and centred like the rest of the screen; the one on the record is bold */
-.playlist{list-style:none;margin:0;padding:0;width:min(100%,360px)}
-.track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:center}
+.playlist{list-style:none;margin:0;padding:6px 18px;width:min(100%,360px)}
+/* The missed songs sit on a sheet of clean paper, wobbly like the buttons but with no ink outline,
+   so the list reads over any mud without looking like one big button */
+.playlist{position:relative;isolation:isolate}
+.playlist::before{content:"";position:absolute;inset:0;z-index:-1;background:#FFFDFA;border-radius:26px 38px 30px 42px / 34px 26px 40px 30px;filter:url(#wobble3)}
+.track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);text-shadow:none;cursor:pointer;text-align:center}
+.playlist li:last-child .track{border-bottom:0}
 .track[aria-current="true"]{font-weight:700}
-.track:hover{background:rgba(246,242,236,.6)}
+.track:hover{background:rgba(30,20,12,.05)}
 .track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--berry);border-radius:6px}
 
 /* Reveal and result are centred: the words, the record, then the buttons */
@@ -261,7 +280,6 @@ body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 <div class="stack">
 <button class="btn dark reveal-only" id="next" type="button">Next question</button>
 <button class="btn dark done-only" id="share" type="button">Share</button>
-<p class="small done-only" id="shareNote" hidden>Your result image is saved, ready to post.</p>
 <button class="btn done-only" id="again" type="button">Wash off and play again</button>
 </div>
 </section>
@@ -804,7 +822,7 @@ $('next').addEventListener('click', () => {
 
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
-/* "You missed a spot: “Guess”" for one song, "You missed 3 spots" when there's a playlist; first person for the share image and text */
+/* "You missed a spot: “Guess”" for one song, "You missed 3 spots" when there's a playlist, on the result screen */
 const missText = (who) => correct === 11 ? 'Not a single spot missed'
   : missed.length === 1 ? who + ' missed a spot: “' + Q[missed[0]].s + '”'
   : missed.length === 11 ? who + ' missed every spot'
@@ -818,9 +836,9 @@ function finish() {
   $('missLine').textContent = missText('You');
   $('tierText').focus({ preventScroll: true });
   loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
-  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
+  /* The caption links back to the quiz (always the live address, even from a local or preview copy) */
+  const msg = correct + '/11 on the Remi Wolf “Mud” lyric quiz ' + document.querySelector('link[rel=canonical]').href;
   $('share').dataset.msg = msg;
-  $('shareNote').hidden = true;
 }
 
 function start() {
@@ -896,14 +914,10 @@ function makeCard() {
   const lh = size * 1.05, top = CARD / 2 - (lines.length - 1) * lh / 2 + size * .3;
   lines.forEach((l, i) => haloText(ctx, l, CARD / 2, top + i * lh, [30, 60], 4));
   if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
-  /* Score and the album, in the text face */
+  /* Just the score and the album, in the text face */
   const sans = getComputedStyle(document.body).fontFamily;
-  ctx.font = '500 32px ' + sans;
-  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 214, [16, 32], 0);
   ctx.font = '600 44px ' + sans;
-  haloText(ctx, missText('I'), CARD / 2, CARD - 156, [16, 32], 0);
-  ctx.font = '500 30px ' + sans;
-  haloText(ctx, 'How deep are you?', CARD / 2, CARD - 96, [16, 32], 0);
+  haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 130, [16, 32], 0);
   return c.toDataURL('image/png');
 }
 function dataUrlToFile(url, name) {
@@ -921,7 +935,6 @@ $('share').addEventListener('click', (e) => {
   const a = document.createElement('a');
   a.href = url; a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
-  $('shareNote').hidden = false;
 });
 
 /* THE RECORD
