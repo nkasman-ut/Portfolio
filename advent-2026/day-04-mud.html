@@ -171,7 +171,8 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* A thin dark berry outline round the pink, like a graffiti fill and outline: the outline gives contrast on paper and light mud
    (11:1 on paper, 3:1+ on the light muds),
    the pink gives it on dark mud. paint-order puts the stroke behind the fill, so only its outer half shows. */
-#answerText{color:var(--pink);text-shadow:none;-webkit-text-stroke:max(3px,.045em) var(--berry);paint-order:stroke fill}
+/* The result headline on the last screen matches it */
+#answerText,#tierText{color:var(--pink);text-shadow:none;-webkit-text-stroke:max(3px,.045em) var(--berry);paint-order:stroke fill}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -196,10 +197,15 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
 .spotify iframe{display:block;border:0}
 /* Playlist of the songs they missed, in album order and centred like the rest of the screen; the one on the record is bold */
-.playlist{list-style:none;margin:0;padding:0;width:min(100%,360px)}
-.track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:center}
+.playlist{list-style:none;margin:0;padding:6px 18px;width:min(100%,360px)}
+/* The missed songs sit on a sheet of clean paper, wobbly like the buttons but with no ink outline,
+   so the list reads over any mud without looking like one big button */
+.playlist{position:relative;isolation:isolate}
+.playlist::before{content:"";position:absolute;inset:0;z-index:-1;background:#FFFDFA;border-radius:26px 38px 30px 42px / 34px 26px 40px 30px;filter:url(#wobble3)}
+.track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);text-shadow:none;cursor:pointer;text-align:center}
+.playlist li:last-child .track{border-bottom:0}
 .track[aria-current="true"]{font-weight:700}
-.track:hover{background:rgba(246,242,236,.6)}
+.track:hover{background:rgba(30,20,12,.05)}
 .track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--berry);border-radius:6px}
 
 /* Reveal and result are centred: the words, the record, then the buttons */
