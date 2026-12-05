@@ -41,12 +41,12 @@ button,a.btn{font:inherit;color:inherit}
   /* The paper-coloured glow behind text: size is a multiplier, strength a percentage (both tunable in ?tune) */
   --glow-h-c:rgb(246 242 236 / calc(var(--glow-h-a,100) * 1%));--glow-t-c:rgb(246 242 236 / calc(var(--glow-t-a,100) * 1%));
   --title-auto:clamp(42px,11vw,128px);
-  --question-auto:clamp(31px,8.9vw,58px);
+  --question-auto:clamp(37px,10.7vw,70px);
   --result-auto:clamp(64px,18vw,140px);
   --reveal-auto:clamp(36px,11vw,96px);
   --button-auto:17px}
 @media (min-width:600px){:root{--pad:36px}}
-@media (min-width:900px){:root{--question-auto:clamp(48px,5vw,82px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(80px,8vw,140px);--button-auto:18px}}
+@media (min-width:900px){:root{--question-auto:clamp(58px,6vw,98px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(80px,8vw,140px);--button-auto:18px}}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 /* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
 .top,.app{text-shadow:0 0 calc(var(--glow-t,1) * 1px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 5px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 12px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 22px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 34px) var(--glow-t-c)}
@@ -90,10 +90,6 @@ p{margin:0}
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 /* Every screen is centred in the window, top to bottom, at every size */
 #quiz{flex:1;display:flex;flex-direction:column;justify-content:center;--gap:clamp(16px,3vh,28px);gap:var(--gap)}
-/* Each screen sits a little below the middle (--drop, 10% of the window): an empty spacer above the content.
-   It only takes space that's free (up to twice the drop, since the content stays centred in what's left),
-   so on a short screen it's nothing and never causes scrolling. The negative margin cancels its gap. */
-.intro::before,#quiz::before,#listen::before{content:"";flex:1 0 0;max-height:calc(2 * var(--drop,10vh));margin-bottom:calc(-1 * var(--gap))}
 /* Answers share one width, set by the longest answer in the quiz (measured in the script), so they never jump between questions */
 .answers{display:flex;flex-direction:column;gap:var(--ans-gap,clamp(10px,2.2vw,26px));width:min(100%,var(--ans-w,100%));align-self:center;justify-self:center}
 body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,calc(2 * var(--ans-w,50%) + var(--ans-gap,26px)))}
@@ -140,7 +136,6 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .answerH{font-size:var(--size-reveal,var(--reveal-auto));line-height:1}
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
-/* Song titles in Remi Wolf pink (from her site), with a soft dark drop shadow so they read on cream paper and on mud */
 /* The right answer on the reveal, in Remi Wolf pink (a step deeper than her site's #DEA0C8): flat colour, no ink edge or glow */
 #answerText{color:var(--pink);text-shadow:none}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
@@ -183,7 +178,6 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* Wide screens: the question stacks over the answers by default; ?tune can put them side by side */
 @media (min-width:900px){
   #quiz .card{gap:20px}
-  body[data-layout="split"] #quiz::before{display:none}
   body[data-layout="split"] #quiz{display:grid;align-items:center;align-content:center;grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px));row-gap:16px}
   body[data-layout="split"] #quiz .answers{grid-column:2}
   #listen .meta{font-size:16px}
@@ -297,7 +291,6 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Layout', key: 'layout', attr: 'layout', options: [['split', 'Side by side'], ['stacked', 'Stacked']], def: 'stacked' },
     { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 47 },
     { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 72 },
-    { label: 'Drop', key: '--drop', unit: 'vh', min: 0, max: 25, def: 10 },
     { label: 'Page width', key: '--page-max', unit: 'px', min: 600, max: 1800, step: 10, def: 1120 },
     { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['center', 'Centre'], ['left', 'Left']], def: 'center' },
     { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
