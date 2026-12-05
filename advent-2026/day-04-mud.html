@@ -756,6 +756,10 @@ function layout() {
 initGL();
 /* Quiz */
 let idx = 0, correct = 0, missed = [];
+/* Every run deals the questions, and each question's four answers, in a fresh random order.
+   order[idx] is the album position of the question on screen; missed holds album positions too. */
+let order = [...Q.keys()];
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 /* Screens: intro, quiz, reveal, done. Reveal and done share the #listen section. */
 const show = (screen) => {
   const id = screen === 'reveal' || screen === 'done' ? 'listen' : screen;
@@ -785,14 +789,14 @@ document.fonts.ready.then(sizeAnswers);
 document.fonts.addEventListener('loadingdone', sizeAnswers);
 
 function renderQuestion() {
-  const q = Q[idx];
+  const q = Q[order[idx]];
   sizeAnswers();
   $('counter').textContent = (idx + 1) + ' / 11';
   $('qText').textContent = clean(q.q);
   const box = $('answers');
   box.innerHTML = '';
-  q.a.forEach((t, k) => {
-    const b = document.createElement('button');
+  shuffle([...q.a.keys()]).forEach((k) => {
+    const t = q.a[k], b = document.createElement('button');
     b.type = 'button'; b.className = 'ans'; b.dataset.text = t; b.textContent = document.body.dataset.ansFont === 'crosner' ? clean(t) : t;
     b.addEventListener('click', () => answer(k));
     box.appendChild(b);
@@ -803,8 +807,8 @@ function renderQuestion() {
    and the song it's from starts playing on the record. "Next question" moves on when they're ready. */
 function answer(k) {
   if (document.body.dataset.screen !== 'quiz') return;
-  const q = Q[idx], ok = k === q.r;
-  if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
+  const q = Q[order[idx]], ok = k === q.r;
+  if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(order[idx]);
   $('kicker').textContent = ok ? 'Splat. You got it' : 'Missed a spot. It was';
   $('answerText').textContent = clean(q.a[q.r]);
   $('fromLine').textContent = 'From “' + q.s + '”';
@@ -830,6 +834,7 @@ const missText = (who) => correct === 11 ? 'Not a single spot missed'
 
 function finish() {
   const tier = TIERS[correct];
+  missed.sort((a, b) => a - b);
   show('done');
   $('scoreLine').textContent = correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
@@ -843,6 +848,7 @@ function finish() {
 
 function start() {
   idx = 0; correct = 0; missed = [];
+  order = shuffle([...Q.keys()]);
   setLevel(0, false);
   show('quiz');
   renderQuestion();
