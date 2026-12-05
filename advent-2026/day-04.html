@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Muddy Are You?</title>
+<link rel="icon" href="/assets/favicon/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful fan zine, a little filthy. IDEA: a sheet of paper that gets sprayed with mud as you prove you know the album.
+   PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Bricolage + Inter.
+   LAYOUT: one centred column of paper cards (max 460px) that stays readable on top of the mud, at any width. */
+@font-face{font-family:'Crosner';src:url('day-04/crosner.woff') format('woff');font-display:swap}
+:root{color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--paper);color:var(--ink)}
+body{font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button,a.btn{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.mud{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:block}
+</style>
+<canvas class="mud" id="mud" aria-hidden="true"></canvas>
+
+
+<style>
+.app{position:relative;z-index:1;max-width:460px;margin:0 auto;min-height:100vh;min-height:100dvh;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;justify-content:space-between;align-items:center}
+.back{align-self:flex-start;padding:6px 4px;margin-bottom:-10px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none}
+.back:hover{color:var(--ink)}
+.back:focus-visible{outline:3px solid #C9772E;outline-offset:2px;border-radius:4px}
+.chip{padding:6px 4px;font-size:14px;font-weight:600}
+.mark{padding:0 8px;display:inline-flex}
+.mark{font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;font-weight:400;font-size:36px;line-height:1}
+/* Airbrushed type: a soft ink edge, then the paper halo */
+.app{--tb:3}
+.airbrush{text-shadow:0 0 calc(var(--tb)*.35px) rgba(30,20,12,.95),0 0 calc(var(--tb)*1.3px) rgba(30,20,12,.5),0 0 calc(var(--tb)*3.2px) rgba(30,20,12,.22),0 0 18px var(--paper),0 0 30px var(--paper),0 0 44px var(--paper)}
+/* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
+.app{text-shadow:0 0 1px var(--paper),0 0 5px var(--paper),0 0 12px var(--paper),0 0 22px var(--paper),0 0 34px var(--paper)}
+.card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
+/* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
+h1,h2{font-family:'Crosner','Rubik Wet Paint','Bricolage Grotesque',Inter,sans-serif;font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
+h1{font-size:clamp(34px,9vw,44px)}
+h2{font-size:clamp(26px,7.4vw,32px)}
+p{margin:0}
+.meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;box-shadow:0 0 0 3px var(--paper),0 0 14px 6px var(--paper)}
+.meter i{display:block;height:100%;width:0;background:var(--brown);border-radius:4px;transition:width .4s ease}
+.answers{display:flex;flex-direction:column;gap:10px}
+.ans,.btn{display:flex;align-items:center;min-height:54px;padding:12px 18px;border-radius:16px;border:2px solid var(--ink);background:#FFFDFA;font-size:17px;font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
+.ans:hover{background:#fff}
+.ans:focus-visible,.btn:focus-visible{outline:3px solid #C9772E;outline-offset:2px}
+.ans:disabled{cursor:default}
+.ans.right{background:#E9DCC6;border-color:var(--brown)}
+.btn{justify-content:center;font-weight:600}
+.btn.dark{background:var(--ink);color:var(--paper)}
+.fb{align-self:flex-start;padding:4px 0;font-size:15px;font-weight:500}
+.fb:empty{display:none}
+.small{font-size:13px;color:var(--muted);font-weight:500}
+.stack{display:flex;flex-direction:column;gap:10px;margin-top:auto}
+.tierH{font-size:clamp(46px,14vw,64px);line-height:1}
+.result{margin-top:clamp(40px,14vh,150px)}
+[hidden]{display:none!important}
+</style>
+<main class="app">
+<a class="back" href="/advent-2026.html">← Advent 2026</a>
+<header class="bar">
+<span class="chip mark airbrush">mud.</span>
+<span class="chip" id="counter">11 questions</span>
+</header>
+
+<section id="intro" class="card" aria-labelledby="introTitle">
+<p class="meta"><span>A Remi Wolf lyric quiz</span></p>
+<h1 id="introTitle" class="airbrush">How deep in the <em>Mud</em> are you?</h1>
+<p>Every question comes from a line on the album. Each right answer gets you muddier. Get all 11 and you're covered head to toe.</p>
+<button class="btn dark" id="start" type="button">Wash off and start</button>
+<p class="small">Day 4 of my advent of making. A fan project, not affiliated with Remi Wolf.</p>
+</section>
+
+<section id="quiz" hidden aria-labelledby="qText">
+<div class="card">
+<p class="meta"><span id="qLabel">Question 1</span><span id="qTier">Squeaky clean</span></p>
+<h2 id="qText" class="airbrush"></h2>
+<div class="meter" aria-hidden="true"><i id="meter"></i></div>
+</div>
+<div class="answers" id="answers" style="margin-top:14px"></div>
+<p class="fb" id="fb" aria-live="polite" style="margin-top:14px"></p>
+</section>
+
+<section id="done" hidden class="stack" style="margin-top:0;flex:1">
+<div class="card result">
+<p class="meta" style="justify-content:flex-start"><span id="scoreLine">You scored 0 / 11. You're…</span></p>
+<h2 class="tierH airbrush" id="tierText"></h2>
+<p id="tierLine"></p>
+</div>
+<div class="stack">
+<a class="btn dark" id="shareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener">Share on X</a>
+<button class="btn" id="copy" type="button">Copy my result</button>
+<p class="small" id="copyText" hidden style="user-select:all"></p>
+<button class="btn" id="again" type="button">Wash off and play again</button>
+</div>
+</section>
+<style>
+.tune{margin-top:8px;font-size:14px}
+.tune summary{cursor:pointer;font-weight:600;color:var(--muted);min-height:44px;display:flex;align-items:center;list-style:none}
+.tune summary::-webkit-details-marker{display:none}
+.tune label{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;min-height:44px;font-weight:500}
+.tune input{width:100%;accent-color:#5A3A22;height:28px}
+.tune output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+</style>
+<details class="tune" id="tune">
+<summary>Mud settings</summary>
+<label>Wet sheen <input type="range" id="sheen" min="0" max="1" step="0.01" value="0.35"><output id="sheenV">35</output></label>
+<label>Grain <input type="range" id="grain" min="0" max="1" step="0.01" value="0.6"><output id="grainV">60</output></label>
+<label>Type blur <input type="range" id="tb" min="0" max="8" step="0.1" value="3"><output id="tbV">3</output></label>
+<label>Softness <input type="range" id="soft" min="0.1" max="0.9" step="0.01" value="0.55"><output id="softV">55</output></label>
+</details>
+</main>
+
+<script>
+{
+const Q = [
+  { q: 'Whats found in the parking lot?', a: ['A button', 'A penny', 'A ring', 'A key'], r: 1, s: 'Bottle' },
+  { q: 'The night ends up on which floor?', a: ['The dance floor', 'The kitchen floor', 'The bathroom floor', 'The hotel lobby'], r: 2, s: 'Champagne' },
+  { q: 'The birthmark is shaped like what?', a: ['A heart', 'A star', 'A moon', 'A cloud'], r: 0, s: 'Twiggy' },
+  { q: 'The enclosure has what kind of print?', a: ['Zebra', 'Cheetah', 'Snakeskin', 'Tie-dye'], r: 1, s: 'Burn Me Blue' },
+  { q: 'The eyes being looked into are what color?', a: ['Green', 'Brown', 'Hazel', 'Blue'], r: 3, s: 'Jamie' },
+  { q: 'The scary story gets written on what?', a: ['A napkin', 'A childhood guitar', 'A bedroom wall', 'An old diary'], r: 1, s: 'Covered In Mud' },
+  { q: 'Every shooting star turns out to be what?', a: ['A plane', 'A firefly', 'A satellite', 'A streetlight'], r: 2, s: 'Moon So High' },
+  { q: 'If minds change, spin me like a what?', a: ['A record', 'A top', 'A wheel', 'A coin'], r: 0, s: "I Won't Cry" },
+  { q: 'The girl being forgotten is back where?', a: ['Ohio', 'Florida', 'Texas', 'Tennessee'], r: 2, s: 'Wine Drunk' },
+  { q: 'A smile on the face, and what in the chest?', a: ['A bruise', 'A bomb', 'A fire', 'A stone'], r: 1, s: 'Guess' },
+  { q: 'Waiting at the door like what?', a: ['A cat at night', 'A kid at Christmas', 'A dog in the rain', 'A ghost in the hall'], r: 2, s: 'Yellow Rose' }
+];
+const TIERS = ['Squeaky clean', 'Splashed', 'Splashed', 'Ankle deep', 'Ankle deep', 'Knee deep', 'Knee deep', 'Waist deep', 'Waist deep', 'Neck deep', 'Neck deep', 'Covered In Mud'];
+/* Crosner has no apostrophes or hyphens, so text set in it drops them */
+const clean = (t) => t.replace(/['\u2019]/g, '').replace(/-/g, ' ');
+/* For the miss line: "A penny" reads as "a penny", but "Texas" stays "Texas" */
+const lowerArticle = (t) => t.replace(/^(A|An|The) /, (m) => m.toLowerCase());
+/* People who ask for less motion get the mud without the splat-in animation */
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const LINES = ['Not a speck on you. Time to press play on the album.', "A few flecks. You've heard it once or twice.", "A few flecks. You've heard it once or twice.", "You've got some on your shoes.", "You've got some on your shoes.", 'You waded in. Keep going.', 'You waded in. Keep going.', 'Properly muddy. A real listener.', 'Properly muddy. A real listener.', 'Almost under. One more listen.', 'Almost under. One more listen.', 'Head to toe. You know this album down to the bridge.'];
+
+/* Four kinds of spray: [warp freq, warp scale, blur multiplier, grain freq, palette] */
+/* Four kinds of airbrushed mud: [palette, softness multiplier, edge wobble] */
+const KINDS = {
+  mist: [['#9A7A56', '#8C6A48', '#A88660'], 1.45, 0.35],
+  spatter: [['#2B1B10', '#3A2414', '#24170D'], 0.6, 0.6],
+  clay: [['#6B3E26', '#7A4E2E', '#5E3520'], 1.0, 0.45],
+  soot: [['#1E140C', '#2E1D12', '#3F2716'], 1.25, 0.4]
+};
+const KIND_NAMES = Object.keys(KINDS);
+const SEED = 7;
+const $ = (id) => document.getElementById(id);
+const canvas = $('mud');
+const set = { sheen: 0.35, grain: 0.6, soft: 0.55 };
+
+function rng(seed) { let s = seed * 9973 + 1; return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+/* Splat layout in CSS pixels. Each splat: x, y, rx, ry, rot, color, seed, wobble, softness, delay. */
+let scale = 1;
+function build(W, H) {
+  const R = rng(SEED), A = W * H;
+  const pick = (arr) => arr[Math.floor(R() * arr.length)];
+  let prev = '';
+  const nextKind = () => { let k; do { k = pick(KIND_NAMES); } while (k === prev); prev = k; return k; };
+  const sp = (kind, x, y, rx, ry, rot, delay) => ({ x, y, rx, ry, rot, c: hex(pick(KINDS[kind][0])), seed: R() * 100, irr: KINDS[kind][2], soft: KINDS[kind][1], delay, birth: 0 });
+  const waves = [];
+  let S = 0;
+  for (let i = 1; i <= 10; i++) {
+    /* Random splats overlap, so covered area is 1 - e^(-S/A). Aim for 8% more of the screen per wave. */
+    const target = -A * Math.log(1 - 0.8 * i / 10);
+    const r0 = (34 + 4 * i) * scale, kind = nextKind(), list = [];
+    let guard = 0;
+    while (S < target && guard++ < 60) {
+      const r = r0 * (0.75 + 0.5 * R()), x = -20 + R() * (W + 40), y = -20 + R() * (H + 40), delay = Math.round(R() * 220);
+      list.push(sp(kind, x, y, r, r * (0.85 + R() * 0.3), R() * 6.28, delay));
+      S += Math.PI * r * r * 0.85;
+      const nf = 3 + Math.floor(R() * 5);
+      for (let k = 0; k < nf; k++) {
+        const a = R() * 6.283, dist = r * (1.15 + R() * 0.9), fr = 3 * scale + R() * r * 0.16;
+        list.push(sp(kind, x + Math.cos(a) * dist, y + Math.sin(a) * dist, fr, fr, 0, delay + 70));
+      }
+      if (R() < 0.55) {
+        const a = R() * 6.283, len = r * (1.2 + R());
+        list.push(sp(kind, x + Math.cos(a) * (r * 0.6 + len / 2), y + Math.sin(a) * (r * 0.6 + len / 2), len / 2, r * 0.2, a, delay + 40));
+      }
+    }
+    waves.push(list);
+  }
+  /* The 11th answer: a flood that fills in underneath everything already there */
+  const flood = [];
+  const cw = 78 * scale, ch = 84 * scale, cols = Math.ceil(W / cw) + 1, rows = Math.ceil(H / ch) + 1;
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const r = (80 + R() * 35) * scale;
+    flood.push(sp(pick(KIND_NAMES), x * cw + (R() - 0.5) * 24, y * ch + (R() - 0.5) * 24, r, r * (0.85 + R() * 0.3), R() * 6.28, Math.round(R() * 700)));
+  }
+  return { flood, waves };
+}
+
+/* WebGL: pass 1 draws every splat as a soft airbrushed quad into a texture; pass 2 adds grain, sheen and paper. */
+const VS_SPLAT = `
+attribute vec2 aCorner; attribute vec2 aCenter; attribute vec2 aSize; attribute float aRot;
+attribute vec3 aColor; attribute vec4 aMisc;
+uniform vec2 uRes; uniform float uTime;
+varying vec2 vUv; varying vec3 vColor; varying vec3 vMisc; varying float vGrow;
+void main(){
+  float t = clamp((uTime - aMisc.w) / 520.0, 0.0, 1.0);
+  float u = t - 1.0;
+  float e = t <= 0.0 ? 0.0 : 1.0 + 2.70158 * u * u * u + 1.70158 * u * u;
+  vGrow = t;
+  vec2 c = aCorner * aSize * 1.9 * e;
+  float cs = cos(aRot), sn = sin(aRot);
+  c = vec2(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
+  vec2 clip = (aCenter + c) / uRes * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+  vUv = aCorner * 1.9; vColor = aColor; vMisc = aMisc.xyz;
+}`;
+const NOISE = `
+float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float noise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y); }
+float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p *= 2.03; a *= 0.5; } return v; }`;
+const FS_SPLAT = `precision highp float;
+varying vec2 vUv; varying vec3 vColor; varying vec3 vMisc; varying float vGrow;
+uniform float uSoft;` + NOISE + `
+void main(){
+  float s = vMisc.x;
+  vec2 p = vUv + (vec2(fbm(vUv * 1.7 + s), fbm(vUv * 1.7 + s + 9.0)) - 0.5) * 0.35;
+  float ang = atan(p.y, p.x);
+  float rr = 1.0 + vMisc.y * (fbm(vec2(cos(ang), sin(ang)) * 1.6 + s * 2.3) - 0.5) * 1.6;
+  float d = length(p) / rr;
+  float soft = clamp(uSoft * vMisc.z, 0.05, 0.95);
+  float a = 1.0 - smoothstep(1.0 - soft, 1.0 + soft * 0.9, d);
+  a = a * a * (3.0 - 2.0 * a);
+  a *= clamp(vGrow * 2.5, 0.0, 1.0);
+  gl_FragColor = vec4(vColor * a, a);
+}`;
+const VS_QUAD = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos, 0.0, 1.0); }`;
+const FS_FINAL = `precision highp float;
+uniform sampler2D uTex; uniform vec2 uPix; uniform float uGrain; uniform float uSheen; uniform float uDpr;` + NOISE + `
+float alphaAt(vec2 fc){ return texture2D(uTex, fc / uPix).a; }
+void main(){
+  vec2 fc = gl_FragCoord.xy;
+  vec4 m = texture2D(uTex, fc / uPix);
+  float a = m.a;
+  vec3 col = a > 0.001 ? m.rgb / a : vec3(0.0);
+  vec2 q = fc / uDpr;
+  /* Airbrush grain: dither the soft falloff against fine noise, with a soft threshold so it stays velvety */
+  float n = mix(hash(floor(fc)), noise(q * 1.3), 0.35);
+  float w = 0.22;
+  float ad = smoothstep(n - w, n + w, a);
+  float A = mix(a, ad, uGrain);
+  /* Tone wobble so the mud is never one flat colour */
+  col *= 0.9 + 0.2 * fbm(q * 0.012 + 3.0);
+  /* Wet sheen: height from the mud's own density plus a lumpy surface, lit from top left */
+  float e = 2.0 * uDpr;
+  float h0 = a + 0.25 * fbm(q * 0.035) * a;
+  float hx = alphaAt(fc + vec2(e, 0.0)) + 0.25 * fbm((q + vec2(2.0, 0.0)) * 0.035) * a;
+  float hy = alphaAt(fc + vec2(0.0, e)) + 0.25 * fbm((q + vec2(0.0, 2.0)) * 0.035) * a;
+  vec3 nrm = normalize(vec3((h0 - hx) * 6.0, (h0 - hy) * 6.0, 1.0));
+  vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
+  float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 18.0);
+  col *= 1.0 - 0.28 * uSheen;
+  col += vec3(1.0, 0.96, 0.9) * spec * uSheen * 0.55;
+  vec3 paper = vec3(0.965, 0.949, 0.925) * (0.985 + 0.03 * noise(q * 0.9));
+  gl_FragColor = vec4(mix(paper, col, A), 1.0);
+}`;
+
+let gl = null, prog = {}, buf = {}, fbo = null, tex = null, count = 0, lastBirth = 0, dpr = 1, size = [0, 0];
+function compile(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  return p;
+}
+function initGL() {
+  try {
+    gl = canvas.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+    if (!gl) return false;
+    prog.splat = compile(VS_SPLAT, FS_SPLAT);
+    prog.final = compile(VS_QUAD, FS_FINAL);
+    buf.splat = gl.createBuffer();
+    buf.quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf.quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+    return true;
+  } catch (err) { gl = null; return false; }
+}
+function resizeTargets() {
+  const [W, H] = size;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  if (!gl) return;
+  if (tex) { gl.deleteTexture(tex); gl.deleteFramebuffer(fbo); }
+  tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, canvas.width, canvas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
+/* Which splats are on the paper, in drawing order (flood underneath, then waves 1..n) */
+let geo = null, shown = 0;
+function visible() {
+  const out = [];
+  if (shown >= 11) out.push(...geo.flood);
+  for (let i = 0; i < Math.min(shown, 10); i++) out.push(...geo.waves[i]);
+  return out;
+}
+const CORNERS = [-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1];
+function upload() {
+  const list = visible();
+  count = list.length * 6;
+  lastBirth = 0;
+  if (!gl) return;
+  const data = new Float32Array(count * 14);
+  let o = 0;
+  for (const s of list) {
+    lastBirth = Math.max(lastBirth, s.birth);
+    for (let k = 0; k < 6; k++) {
+      data.set([CORNERS[k * 2], CORNERS[k * 2 + 1], s.x, s.y, s.rx, s.ry, s.rot, s.c[0], s.c[1], s.c[2], s.seed, s.irr, s.soft, s.birth], o);
+      o += 14;
+    }
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.splat);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+}
+function attrib(p, name, sizeN, offset) {
+  const loc = gl.getAttribLocation(p, name);
+  if (loc < 0) return;
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, sizeN, gl.FLOAT, false, 14 * 4, offset * 4);
+}
+function draw(now) {
+  if (!gl) return draw2d(now);
+  const p = prog.splat;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  if (count) {
+    gl.useProgram(p);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf.splat);
+    attrib(p, 'aCorner', 2, 0); attrib(p, 'aCenter', 2, 2); attrib(p, 'aSize', 2, 4); attrib(p, 'aRot', 1, 6); attrib(p, 'aColor', 3, 7); attrib(p, 'aMisc', 4, 10);
+    gl.uniform2f(gl.getUniformLocation(p, 'uRes'), size[0], size[1]);
+    gl.uniform1f(gl.getUniformLocation(p, 'uTime'), now);
+    gl.uniform1f(gl.getUniformLocation(p, 'uSoft'), set.soft);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+    gl.disable(gl.BLEND);
+    for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const f = prog.final;
+  gl.useProgram(f);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf.quad);
+  const loc = gl.getAttribLocation(f, 'aPos');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(gl.getUniformLocation(f, 'uTex'), 0);
+  gl.uniform2f(gl.getUniformLocation(f, 'uPix'), canvas.width, canvas.height);
+  gl.uniform1f(gl.getUniformLocation(f, 'uGrain'), set.grain);
+  gl.uniform1f(gl.getUniformLocation(f, 'uSheen'), set.sheen);
+  gl.uniform1f(gl.getUniformLocation(f, 'uDpr'), dpr);
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.disableVertexAttribArray(loc);
+}
+/* Fallback without WebGL: soft radial blobs on a 2D canvas */
+function draw2d(now) {
+  const c = canvas.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#F6F2EC'; c.fillRect(0, 0, size[0], size[1]);
+  for (const s of visible()) {
+    const t = Math.min(1, Math.max(0, (now - s.birth) / 520)); if (!t) continue;
+    const r = Math.max(s.rx, s.ry) * 1.2 * t, col = s.c.map((v) => Math.round(v * 255)).join(',');
+    const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+    g.addColorStop(0, 'rgba(' + col + ',1)'); g.addColorStop(0.6, 'rgba(' + col + ',0.9)'); g.addColorStop(1, 'rgba(' + col + ',0)');
+    c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, r, 0, 6.283); c.fill();
+  }
+}
+
+let raf = 0;
+function loop(now) {
+  draw(now);
+  raf = now < lastBirth + 560 ? requestAnimationFrame(loop) : 0;
+}
+function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+
+function setLevel(level, animate) {
+  const now = performance.now();
+  if (level < shown) shown = 0;
+  const reveal = (list) => { for (const s of list) s.birth = animate ? now + s.delay : -1e6; };
+  for (let i = shown + 1; i <= Math.min(level, 10); i++) reveal(geo.waves[i - 1]);
+  if (level >= 11 && shown < 11) reveal(geo.flood);
+  shown = level;
+  upload();
+  kick();
+}
+
+function layout() {
+  const W = innerWidth, H = Math.max(innerHeight, document.documentElement.clientHeight);
+  size = [W, H];
+  dpr = Math.min(2, devicePixelRatio || 1);
+  scale = Math.min(2.4, Math.max(1, Math.sqrt(W * H / (390 * 844))));
+  resizeTargets();
+  const keep = shown;
+  geo = build(W, H);
+  shown = 0;
+  setLevel(keep, false);
+}
+
+/* Settings sliders */
+$('tb').addEventListener('input', (e) => { document.querySelector('.app').style.setProperty('--tb', e.target.value); $('tbV').textContent = e.target.value; });
+for (const k of ['sheen', 'grain', 'soft']) {
+  $(k).addEventListener('input', (e) => { set[k] = +e.target.value; $(k + 'V').textContent = Math.round(set[k] * 100); kick(); });
+}
+
+initGL();
+/* Quiz */
+let idx = 0, correct = 0;
+const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; };
+
+function renderQuestion() {
+  const q = Q[idx];
+  $('counter').textContent = (idx + 1) + ' / 11';
+  $('qLabel').textContent = 'Question ' + (idx + 1);
+  $('qTier').textContent = TIERS[correct];
+  $('qText').textContent = clean(q.q);
+  $('meter').style.width = Math.round(correct / 11 * 100) + '%';
+  const box = $('answers');
+  box.innerHTML = '';
+  q.a.forEach((t, k) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ans'; b.textContent = t;
+    b.addEventListener('click', () => answer(k));
+    box.appendChild(b);
+  });
+}
+
+function answer(k) {
+  if (idx >= Q.length) return;
+  const q = Q[idx], ok = k === q.r;
+  if (ok) { correct++; setLevel(correct, !calm.matches); }
+  $('fb').textContent = ok ? 'Splat. That one’s from “' + q.s + '.”' : 'Clean miss. It was ' + lowerArticle(q.a[q.r]) + ', from “' + q.s + '.”';
+  idx++;
+  if (idx < 11) { renderQuestion(); $('answers').firstChild.focus({ preventScroll: true }); }
+  else {
+    for (const b of $('answers').children) b.disabled = true;
+    setTimeout(finish, 1800);
+  }
+}
+
+function finish() {
+  const tier = TIERS[correct];
+  $('counter').textContent = 'Done';
+  show('done');
+  $('scoreLine').textContent = 'You scored ' + correct + ' / 11. You’re…';
+  $('tierText').textContent = clean(tier);
+  $('tierLine').textContent = LINES[correct];
+  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. How deep are you?';
+  $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(msg);
+  $('copy').dataset.msg = msg;
+  $('copy').textContent = 'Copy my result';
+  $('copyText').hidden = true;
+}
+
+function start() {
+  idx = 0; correct = 0;
+  setLevel(0, false);
+  $('fb').textContent = '';
+  show('quiz');
+  renderQuestion();
+  $('answers').firstChild.focus({ preventScroll: true });
+}
+
+$('start').addEventListener('click', start);
+$('again').addEventListener('click', start);
+$('copy').addEventListener('click', async (e) => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText(b.dataset.msg || ''); b.textContent = 'Copied'; }
+  catch (err) { b.textContent = 'Couldn’t copy. Select it below.'; $('copyText').textContent = b.dataset.msg || ''; $('copyText').hidden = false; }
+});
+
+/* Rebuild the mud only for real size changes, not the phone address bar sliding */
+let rt = null;
+addEventListener('resize', () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { if (Math.abs(innerWidth - size[0]) > 60 || Math.abs(innerHeight - size[1]) > 160) layout(); }, 200);
+});
+
+/* Opening teaser: a few splats on the paper, washed off when you start */
+layout();
+setLevel(3, !calm.matches);
+}
+</script>
+</body>
+</html>
