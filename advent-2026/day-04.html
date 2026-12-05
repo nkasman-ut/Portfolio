@@ -43,10 +43,10 @@ button,a.btn{font:inherit;color:inherit}
   --title-auto:clamp(42px,11vw,128px);
   --question-auto:clamp(37px,10.7vw,70px);
   --result-auto:clamp(64px,18vw,140px);
-  --reveal-auto:clamp(36px,11vw,96px);
+  --reveal-auto:clamp(47px,14.3vw,125px);
   --button-auto:17px}
 @media (min-width:600px){:root{--pad:36px}}
-@media (min-width:900px){:root{--question-auto:clamp(58px,6vw,98px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(80px,8vw,140px);--button-auto:18px}}
+@media (min-width:900px){:root{--question-auto:clamp(58px,6vw,98px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(104px,10.4vw,182px);--button-auto:18px}}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 /* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
 .top,.app{text-shadow:0 0 calc(var(--glow-t,1) * 1px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 5px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 12px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 22px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 34px) var(--glow-t-c)}
@@ -81,6 +81,9 @@ body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter,bod
 @media (min-width:900px){.app{max-width:calc(var(--page-max,1120px) + 2 * var(--pad));padding-bottom:56px}}
 /* Short phones (an iPhone SE): less padding top and bottom so a whole screen fits without scrolling */
 @media (max-height:600px){.app{padding-top:12px;padding-bottom:16px}}
+/* Short screens: a smaller record, and on short phones a slightly smaller revealed answer, so a two-line answer still fits */
+@media (max-height:600px){#listen .record{width:clamp(96px,min(42vw,19vh),230px)}}
+@media (max-height:600px) and (max-width:899px){:root{--reveal-auto:clamp(40px,12.5vw,125px)}}
 .card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
 /* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
 h1,h2{font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
@@ -166,12 +169,10 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* Spotify's own player stays visible under the record (their terms expect it); 30s preview when logged out */
 .spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
 .spotify iframe{display:block;border:0}
-/* Playlist of the songs they missed, numbered by track on the album; the one on the record is bold */
-.playlist{list-style:none;margin:0;padding:0;width:min(100%,360px);text-align:left}
-.track{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:left}
-.track__n{width:1.6em;color:var(--muted);font-variant-numeric:tabular-nums}
+/* Playlist of the songs they missed, in album order and centred like the rest of the screen; the one on the record is bold */
+.playlist{list-style:none;margin:0;padding:0;width:min(100%,360px)}
+.track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:center}
 .track[aria-current="true"]{font-weight:700}
-.track[aria-current="true"] .track__n{color:#7A4E2E}
 .track:hover{background:rgba(246,242,236,.6)}
 .track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;border-radius:6px}
 
@@ -722,7 +723,7 @@ function answer(k) {
   if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
   $('kicker').textContent = ok ? 'Splat. You got it' : 'Missed a spot. It was';
   $('answerText').textContent = clean(q.a[q.r]);
-  $('fromLine').textContent = 'From “' + q.s + '”, track ' + (idx + 1);
+  $('fromLine').textContent = 'From “' + q.s + '”';
   idx++;
   $('next').textContent = idx < 11 ? 'Next question' : 'See how muddy you are';
   show('reveal');
@@ -905,9 +906,7 @@ function loadPlaylist(songs, autoplay = false) {
   songs.forEach((q, i) => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.className = 'track';
-    const n = document.createElement('span');
-    n.className = 'track__n'; n.textContent = Q.indexOf(q) + 1;
-    b.append(n, q.s);
+    b.textContent = q.s;
     b.addEventListener('click', () => pick(i, true));
     li.append(b); ol.append(li);
   });
