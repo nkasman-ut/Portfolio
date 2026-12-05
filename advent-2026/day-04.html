@@ -7,16 +7,18 @@
 <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful fan zine, a little filthy. IDEA: a sheet of paper that gets sprayed with mud as you prove you know the album.
-   PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Bricolage + Inter.
+   PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Crosner graffiti for headings, Archivo for everything else.
    LAYOUT: one column on phones and tablets; on wide screens the question and answers sit side by side. Text stays readable on top of the mud. */
 @font-face{font-family:'Crosner';src:url('day-04/crosner.woff') format('woff');font-display:swap}
-:root{color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
+/* --sans: the one text face for everything that isn't Crosner. Archivo: a sturdy American-style grotesque,
+   gig-poster rather than app UI, and heavy enough to match the bold tight type on Remi Wolf's own site. */
+:root{--sans:'Archivo',system-ui,sans-serif;color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
-body{font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{font:16px/1.5 var(--sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 button,a.btn{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -58,7 +60,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .top a{justify-self:start;white-space:nowrap;font-size:14px;font-weight:500;color:var(--ink);opacity:.7;text-decoration:none}
 .top a:hover{opacity:1}
 .top a:focus-visible{opacity:1;outline:3px solid #C9772E;outline-offset:2px;border-radius:4px}
-.mark{padding:0 8px;font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
+.mark{padding:0 8px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
 .counter{justify-self:end;font-size:14px;font-weight:600}
 /* The mark and the counter wait until the quiz starts; the counter goes again on the result screen */
 body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter,body[data-screen="done"] .top .counter{visibility:hidden}
@@ -77,7 +79,7 @@ body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter,bod
 @media (max-height:600px){.app{padding-top:12px;padding-bottom:16px}}
 .card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
 /* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
-h1,h2{font-family:'Crosner','Rubik Wet Paint','Bricolage Grotesque',Inter,sans-serif;font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
+h1,h2{font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
 h1{font-size:var(--size-title,var(--title-auto))}
 h2{font-size:var(--size-question,var(--question-auto))}
 p{margin:0}
@@ -98,11 +100,15 @@ body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr
 body[data-q-align="left"] #answers .ans{justify-content:flex-start;text-align:left}
 body[data-q-align="left"] .answers{align-self:flex-start;justify-self:start}
 body[data-q-align="left"] #qText{text-align:left;align-self:flex-start;justify-self:start}
-/* Answer font choices (from the ?tune panel); Inter is the default */
+/* Answers use the text face; ?tune can switch them to Crosner or Rubik Wet Paint */
+/* Text face choices from ?tune */
+body[data-sans="familjen"]{--sans:'Familjen Grotesk',system-ui,sans-serif}
+body[data-sans="intertight"]{--sans:'Inter Tight',system-ui,sans-serif}
+body[data-sans="bricolage"]{--sans:'Bricolage Grotesque',system-ui,sans-serif}
+body[data-sans="inter"]{--sans:Inter,system-ui,sans-serif}
 body[data-ans-font="crosner"] .ans{font-family:Crosner,"Rubik Wet Paint",sans-serif;font-weight:400}
 body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-weight:400}
-.ans{font-family:"Bricolage Grotesque",Inter,sans-serif}
-body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
+.ans{font-family:var(--sans)}
 .ans,.btn{position:relative;isolation:isolate;display:flex;align-items:center;min-height:54px;}
 .ans{min-height:var(--ans-h,clamp(54px,6vw,70px))}
 .ans,.btn{color:var(--ink);padding:12px 18px;border:2px solid transparent;background:transparent;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
@@ -130,6 +136,8 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .answerH{font-size:var(--size-reveal,var(--reveal-auto));line-height:1}
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
+/* Song titles in Remi Wolf pink (from her site), with a soft dark drop shadow so they read on cream paper and on mud */
+.title-pink{color:#DEA0C8;font-family:var(--sans);font-weight:800;letter-spacing:-.01em;text-shadow:1px 2px 1.5px rgba(30,20,12,.85),2px 3px 6px rgba(30,20,12,.35)}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -146,9 +154,9 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 @keyframes spin{to{transform:rotate(360deg)}}
 /* The centre label, in clay, with the song title and a play/pause mark */
 .record__label{position:absolute;inset:31%;border-radius:50%;background:#7A4E2E;color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8%;
-  font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;line-height:1}
+  font-family:'Crosner','Rubik Wet Paint',var(--sans);line-height:1}
 .record__title{font-size:clamp(12px,1.3vw,16px);text-align:center;text-wrap:balance}
-.record__icon{font-family:Inter,sans-serif;font-size:12px;opacity:.85}
+.record__icon{font-family:var(--sans);font-size:12px;opacity:.85}
 .record:hover .record__icon{opacity:1}
 /* Spotify's own player stays visible under the record (their terms expect it); 30s preview when logged out */
 .spotify{width:min(100%,360px);min-height:80px;border-radius:12px;overflow:hidden}
@@ -263,6 +271,15 @@ if (new URLSearchParams(location.search).has('tune')) {
   const retext = () => document.querySelectorAll('#answers .ans').forEach((b) => {
     if (b.dataset.text) b.textContent = document.body.dataset.ansFont === 'crosner' ? clean(b.dataset.text) : b.dataset.text;
   });
+  /* Text faces to compare. Only Archivo loads for everyone; the others load when picked here. */
+  const SANS = [['archivo', 'Archivo', ''], ['familjen', 'Familjen Grotesk', 'Familjen+Grotesk:wght@400..700'], ['intertight', 'Inter Tight', 'Inter+Tight:wght@400..900'], ['bricolage', 'Bricolage Grotesque', 'Bricolage+Grotesque:opsz,wght@12..96,400..800'], ['inter', 'Inter (before)', 'Inter:wght@400..800']];
+  const loadSans = (v) => {
+    const f = SANS.find((x) => x[0] === v);
+    if (!f || !f[2] || document.getElementById('font-' + v)) return;
+    const l = Object.assign(document.createElement('link'), { id: 'font-' + v, rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=' + f[2] + '&display=swap' });
+    document.head.append(l);
+    document.fonts.ready.then(() => window.__sizeAnswers?.());
+  };
   /* Every control: a CSS variable (var), a page setting (attr), or something custom (apply) */
   const CTRL = [
     { head: 'Text size' },
@@ -286,8 +303,10 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Ink edge', key: '--tb', unit: '', min: 0, max: 8, step: 0.1, def: 3 },
     { label: 'Text glow', key: '--glow-t', unit: '', min: 0, max: 3, step: 0.05, def: 1 },
     { label: 'Text strength', key: '--glow-t-a', unit: '', min: 0, max: 100, def: 100 },
+    { head: 'Type' },
+    { label: 'Text font', key: 'sans', attr: 'sans', options: SANS.map(([v, t]) => [v, t]), def: 'archivo', after: () => loadSans(document.body.dataset.sans) },
     { head: 'Answers' },
-    { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['inter', 'Inter'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint'], ['bricolage', 'Bricolage Grotesque']], def: 'bricolage', after: retext },
+    { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['text', 'Same as text'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint']], def: 'text', after: retext },
     { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 16, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
   ];
   const set = (c, v) => {
@@ -699,7 +718,7 @@ function answer(k) {
   if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
   $('kicker').textContent = ok ? 'Splat. You got it' : 'Missed a spot. It was';
   $('answerText').textContent = clean(q.a[q.r]);
-  $('fromLine').textContent = 'From “' + q.s + '”, track ' + (idx + 1);
+  withSong($('fromLine'), 'From ', q.s, ', track ' + (idx + 1));
   idx++;
   $('next').textContent = idx < 11 ? 'Next question' : 'See how muddy you are';
   show('reveal');
@@ -711,6 +730,14 @@ $('next').addEventListener('click', () => {
   if (idx < 11) { show('quiz'); renderQuestion(); $('answers').firstChild.focus({ preventScroll: true }); }
   else finish();
 });
+
+/* Writes a line with the song title (and its quotes) in pink */
+function withSong(el, before, song, after) {
+  const t = document.createElement('span');
+  t.className = 'title-pink';
+  t.textContent = '“' + song + '”';
+  el.replaceChildren(before, t, after);
+}
 
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
@@ -725,7 +752,8 @@ function finish() {
   show('done');
   $('scoreLine').textContent = correct + ' / 11. You’re…';
   $('tierText').textContent = clean(tier);
-  $('missLine').textContent = missText('You');
+  if (missed.length === 1) withSong($('missLine'), 'You missed a spot: ', Q[missed[0]].s, '');
+  else $('missLine').textContent = missText('You');
   loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
   $('share').dataset.msg = msg;
@@ -800,12 +828,13 @@ function makeCard() {
   const lh = size * 1.05, top = CARD / 2 - (lines.length - 1) * lh / 2 + size * .3;
   lines.forEach((l, i) => haloText(ctx, l, CARD / 2, top + i * lh, [30, 60], 4));
   if ('wordSpacing' in ctx) ctx.wordSpacing = '0px';
-  /* Score and the album, in Inter */
-  ctx.font = '500 32px Inter, system-ui, sans-serif';
+  /* Score and the album, in the text face */
+  const sans = getComputedStyle(document.body).fontFamily;
+  ctx.font = '500 32px ' + sans;
   haloText(ctx, correct + ' / 11 on the Remi Wolf “Mud” lyric quiz', CARD / 2, CARD - 214, [16, 32], 0);
-  ctx.font = '600 44px Inter, system-ui, sans-serif';
+  ctx.font = '600 44px ' + sans;
   haloText(ctx, missText('I'), CARD / 2, CARD - 156, [16, 32], 0);
-  ctx.font = '500 30px Inter, system-ui, sans-serif';
+  ctx.font = '500 30px ' + sans;
   haloText(ctx, 'How deep are you?', CARD / 2, CARD - 96, [16, 32], 0);
   return c.toDataURL('image/png');
 }
@@ -878,7 +907,9 @@ function loadPlaylist(songs, autoplay = false) {
     b.type = 'button'; b.className = 'track';
     const n = document.createElement('span');
     n.className = 'track__n'; n.textContent = Q.indexOf(q) + 1;
-    b.append(n, q.s);
+    const name = document.createElement('span');
+    name.className = 'title-pink'; name.textContent = q.s;
+    b.append(n, name);
     b.addEventListener('click', () => pick(i, true));
     li.append(b); ol.append(li);
   });
