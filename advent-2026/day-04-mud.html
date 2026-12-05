@@ -832,7 +832,7 @@ function finish() {
   $('tierText').focus({ preventScroll: true });
   loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
   /* The caption links back to the quiz (always the live address, even from a local or preview copy) */
-  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you? ' + document.querySelector('link[rel=canonical]').href;
+  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz ' + document.querySelector('link[rel=canonical]').href;
   $('share').dataset.msg = msg;
   $('shareNote').hidden = true;
 }
