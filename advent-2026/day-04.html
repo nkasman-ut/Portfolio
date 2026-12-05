@@ -37,19 +37,21 @@ button,a.btn{font:inherit;color:inherit}
    Wide screens, 900px and up: the question sits on the left and the answers on the right, so the page uses the width.
    Type sizes grow with the window (the vw values), between a floor and a ceiling. */
 :root{--tb:3;--pad:16px;
+  /* The paper-coloured glow behind text: size is a multiplier, strength a percentage (both tunable in ?tune) */
+  --glow-h-c:rgb(246 242 236 / calc(var(--glow-h-a,100) * 1%));--glow-t-c:rgb(246 242 236 / calc(var(--glow-t-a,100) * 1%));
   --title-auto:clamp(42px,11vw,128px);
   --question-auto:clamp(26px,7.4vw,48px);
-  --result-auto:clamp(46px,12vw,96px);
+  --result-auto:clamp(64px,18vw,140px);
   --button-auto:17px}
 @media (min-width:600px){:root{--pad:36px}
   /* Tablets: centre the quiz in the window instead of leaving the bottom half empty */
   #quiz{flex:1;justify-content:center}}
-@media (min-width:900px){:root{--question-auto:clamp(40px,4.2vw,68px);--result-auto:clamp(72px,7.5vw,128px);--button-auto:18px}}
+@media (min-width:900px){:root{--question-auto:clamp(40px,4.2vw,68px);--result-auto:clamp(120px,14vw,220px);--button-auto:18px}}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 /* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
-.top,.app{text-shadow:0 0 1px var(--paper),0 0 5px var(--paper),0 0 12px var(--paper),0 0 22px var(--paper),0 0 34px var(--paper)}
+.top,.app{text-shadow:0 0 calc(var(--glow-t,1) * 1px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 5px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 12px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 22px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 34px) var(--glow-t-c)}
 /* Airbrushed type: a soft ink edge, then the paper halo */
-.airbrush{text-shadow:0 0 calc(var(--tb)*.35px) rgba(30,20,12,.95),0 0 calc(var(--tb)*1.3px) rgba(30,20,12,.5),0 0 calc(var(--tb)*3.2px) rgba(30,20,12,.22),0 0 18px var(--paper),0 0 30px var(--paper),0 0 44px var(--paper)}
+.airbrush{text-shadow:0 0 calc(var(--tb)*.35px) rgba(30,20,12,.95),0 0 calc(var(--tb)*1.3px) rgba(30,20,12,.5),0 0 calc(var(--tb)*3.2px) rgba(30,20,12,.22),0 0 calc(var(--glow-h,1) * 18px) var(--glow-h-c),0 0 calc(var(--glow-h,1) * 30px) var(--glow-h-c),0 0 calc(var(--glow-h,1) * 44px) var(--glow-h-c)}
 
 /* One top bar across the window: back link (where Days 1-3 put it), the mud. mark, the question counter */
 .top{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:20px var(--pad) 0}
@@ -128,6 +130,11 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
   .fb,.fb:empty{display:block;min-height:1.9em;font-size:16px}
   .result{margin-top:0}
   #done .stack{margin-top:0}
+  /* Result screen is stacked too: the result, then the buttons underneath */
+  #done{grid-template-columns:minmax(0,1fr);row-gap:clamp(28px,4vw,48px)}
+  #done .stack{width:min(100%,360px)}
+  #done .meta{font-size:16px}
+  #tierLine{font-size:20px}
 }
 [hidden]{display:none!important}
 </style>
@@ -212,6 +219,12 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
     { label: 'Answer spacing', key: '--ans-gap', unit: 'px', min: 0, max: 48, def: 26 },
     { label: 'Answer height', key: '--ans-h', unit: 'px', min: 40, max: 140, def: 70 },
+    { head: 'Text glow', note: 'the paper light around text' },
+    { label: 'Heading glow', key: '--glow-h', unit: '', min: 0, max: 3, step: 0.05, def: 1 },
+    { label: 'Heading strength', key: '--glow-h-a', unit: '', min: 0, max: 100, def: 100 },
+    { label: 'Ink edge', key: '--tb', unit: '', min: 0, max: 8, step: 0.1, def: 3 },
+    { label: 'Text glow', key: '--glow-t', unit: '', min: 0, max: 3, step: 0.05, def: 1 },
+    { label: 'Text strength', key: '--glow-t-a', unit: '', min: 0, max: 100, def: 100 },
     { head: 'Answers' },
     { label: 'Font', key: 'ansFont', attr: 'ansFont', options: [['inter', 'Inter'], ['crosner', 'Crosner (headers)'], ['rubik', 'Rubik Wet Paint'], ['bricolage', 'Bricolage Grotesque']], def: 'bricolage', after: retext },
     { label: 'Wobble', key: 'wobble', min: 0, max: 24, def: 16, apply: (v) => maps.forEach((m) => m.setAttribute('scale', v)) },
