@@ -14,7 +14,7 @@
    LAYOUT: one column on phones and tablets; on wide screens the question and answers sit side by side. Text stays readable on top of the mud. */
 @font-face{font-family:'Crosner';src:url('day-04/crosner.woff') format('woff');font-display:swap}
 /* --sans: the one text face for everything that isn't Crosner: Plus Jakarta Sans, rounder and friendlier than a grotesque */
-:root{--sans:'Plus Jakarta Sans',system-ui,sans-serif;color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
+:root{--sans:'Plus Jakarta Sans',system-ui,sans-serif;--pink:#D384B6;color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--paper);color:var(--ink)}
 body{font:16px/1.5 var(--sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -41,12 +41,12 @@ button,a.btn{font:inherit;color:inherit}
   /* The paper-coloured glow behind text: size is a multiplier, strength a percentage (both tunable in ?tune) */
   --glow-h-c:rgb(246 242 236 / calc(var(--glow-h-a,100) * 1%));--glow-t-c:rgb(246 242 236 / calc(var(--glow-t-a,100) * 1%));
   --title-auto:clamp(42px,11vw,128px);
-  --question-auto:clamp(26px,7.4vw,48px);
+  --question-auto:clamp(31px,8.9vw,58px);
   --result-auto:clamp(64px,18vw,140px);
   --reveal-auto:clamp(36px,11vw,96px);
   --button-auto:17px}
 @media (min-width:600px){:root{--pad:36px}}
-@media (min-width:900px){:root{--question-auto:clamp(40px,4.2vw,68px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(80px,8vw,140px);--button-auto:18px}}
+@media (min-width:900px){:root{--question-auto:clamp(48px,5vw,82px);--result-auto:clamp(120px,14vw,220px);--reveal-auto:clamp(80px,8vw,140px);--button-auto:18px}}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 /* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
 .top,.app{text-shadow:0 0 calc(var(--glow-t,1) * 1px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 5px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 12px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 22px) var(--glow-t-c),0 0 calc(var(--glow-t,1) * 34px) var(--glow-t-c)}
@@ -58,7 +58,7 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 @media (min-width:600px){.top{padding-top:28px}}
 .top a{justify-self:start;white-space:nowrap;font-size:14px;font-weight:500;color:var(--ink);opacity:.7;text-decoration:none}
 .top a:hover{opacity:1}
-.top a:focus-visible{opacity:1;outline:3px solid #C9772E;outline-offset:2px;border-radius:4px}
+.top a:focus-visible{opacity:1;outline:3px solid var(--pink);outline-offset:2px;border-radius:4px}
 .mark{padding:0 8px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
 .counter{justify-self:end;font-size:14px;font-weight:600}
 /* The mark and the counter wait until the quiz starts; the counter goes again on the result screen */
@@ -84,12 +84,16 @@ h2{font-size:var(--size-question,var(--question-auto))}
 p{margin:0}
 
 /* Start screen: the title and the button, centred */
-.intro{flex:1;justify-content:center;align-items:center;text-align:center;gap:clamp(28px,4vw,48px)}
+.intro{flex:1;justify-content:center;align-items:center;text-align:center;--gap:clamp(28px,4vw,48px);gap:var(--gap)}
 .intro .btn{width:min(100%,360px)}
 
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 /* Every screen is centred in the window, top to bottom, at every size */
-#quiz{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,3vh,28px)}
+#quiz{flex:1;display:flex;flex-direction:column;justify-content:center;--gap:clamp(16px,3vh,28px);gap:var(--gap)}
+/* Each screen sits a little below the middle (--drop, 10% of the window): an empty spacer above the content.
+   It only takes space that's free (up to twice the drop, since the content stays centred in what's left),
+   so on a short screen it's nothing and never causes scrolling. The negative margin cancels its gap. */
+.intro::before,#quiz::before,#listen::before{content:"";flex:1 0 0;max-height:calc(2 * var(--drop,10vh));margin-bottom:calc(-1 * var(--gap))}
 /* Answers share one width, set by the longest answer in the quiz (measured in the script), so they never jump between questions */
 .answers{display:flex;flex-direction:column;gap:var(--ans-gap,clamp(10px,2.2vw,26px));width:min(100%,var(--ans-w,100%));align-self:center;justify-self:center}
 body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,calc(2 * var(--ans-w,50%) + var(--ans-gap,26px)))}
@@ -117,7 +121,7 @@ body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-w
 .ans:nth-child(3n+2)::before{border-radius:34px 20px 38px 24px / 24px 34px 26px 36px;filter:url(#wobble2)}
 .ans:nth-child(3n)::before,#again::before{border-radius:28px 38px 20px 32px / 36px 26px 32px 22px;filter:url(#wobble3)}
 .ans:hover::before,.btn:not(.dark):hover::before{background:#fff}
-.ans:focus-visible,.btn:focus-visible{outline:3px solid #C9772E;outline-offset:2px}
+.ans:focus-visible,.btn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .ans:disabled{cursor:default}
 .ans.right::before{background:#E9DCC6;border-color:var(--brown)}
 .btn{justify-content:center;font-weight:600}
@@ -127,7 +131,7 @@ body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-w
 
 /* Reveal (after each question) and result (at the end) share one screen; each shows only its own parts */
 body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .done-only{display:none}
-#listen{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,4vh,40px);text-align:center}
+#listen{flex:1;display:flex;flex-direction:column;justify-content:center;--gap:clamp(20px,4vh,40px);gap:var(--gap);text-align:center}
 .stack{display:flex;flex-direction:column;gap:10px}
 .tierH{font-size:var(--size-result,var(--result-auto));line-height:1}
 /* Reveal: "Splat. You got it" or "Missed a spot. It was", the right answer big, then the song it's from */
@@ -137,8 +141,8 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
 /* Song titles in Remi Wolf pink (from her site), with a soft dark drop shadow so they read on cream paper and on mud */
-/* The right answer on the reveal, in Remi Wolf pink (from her site): flat colour, no ink edge or glow */
-#answerText{color:#DEA0C8;text-shadow:none}
+/* The right answer on the reveal, in Remi Wolf pink (a step deeper than her site's #DEA0C8): flat colour, no ink edge or glow */
+#answerText{color:var(--pink);text-shadow:none}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -151,7 +155,7 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
   box-shadow:0 10px 30px rgba(30,20,12,.35),0 0 0 6px rgba(246,242,236,.5);
   animation:spin 2.4s linear infinite;animation-play-state:paused}
 .record.is-playing{animation-play-state:running}
-.record:focus-visible{outline:3px solid #C9772E;outline-offset:6px}
+.record:focus-visible{outline:3px solid var(--pink);outline-offset:6px}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* The centre label, in clay, with the song title and a play/pause mark */
 .record__label{position:absolute;inset:31%;border-radius:50%;background:#7A4E2E;color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8%;
@@ -169,7 +173,7 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .track[aria-current="true"]{font-weight:700}
 .track[aria-current="true"] .track__n{color:#7A4E2E}
 .track:hover{background:rgba(246,242,236,.6)}
-.track:focus-visible{outline:3px solid #C9772E;outline-offset:2px;border-radius:6px}
+.track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;border-radius:6px}
 
 /* Reveal and result are centred: the words, the record, then the buttons */
 .result{align-items:center}
@@ -178,9 +182,9 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 
 /* Wide screens: the question stacks over the answers by default; ?tune can put them side by side */
 @media (min-width:900px){
-  #quiz{display:grid;grid-template-columns:minmax(0,1fr);row-gap:24px;align-items:center;align-content:center}
   #quiz .card{gap:20px}
-  body[data-layout="split"] #quiz{grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px));row-gap:16px}
+  body[data-layout="split"] #quiz::before{display:none}
+  body[data-layout="split"] #quiz{display:grid;align-items:center;align-content:center;grid-template-columns:minmax(0,calc(var(--q-split,53) * 1%)) minmax(0,1fr);column-gap:var(--col-gap,clamp(48px,6vw,96px));row-gap:16px}
   body[data-layout="split"] #quiz .answers{grid-column:2}
   #listen .meta{font-size:16px}
 }
@@ -293,6 +297,7 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Layout', key: 'layout', attr: 'layout', options: [['split', 'Side by side'], ['stacked', 'Stacked']], def: 'stacked' },
     { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 47 },
     { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 72 },
+    { label: 'Drop', key: '--drop', unit: 'vh', min: 0, max: 25, def: 10 },
     { label: 'Page width', key: '--page-max', unit: 'px', min: 600, max: 1800, step: 10, def: 1120 },
     { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['center', 'Centre'], ['left', 'Left']], def: 'center' },
     { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
