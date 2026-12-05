@@ -84,8 +84,8 @@ p{margin:0}
 body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,calc(2 * var(--ans-w,50%) + var(--ans-gap,26px)))}
 /* Question screen is centred; ?tune can switch it to the left */
 #qText{text-align:center}
-.ans{justify-content:center;text-align:center}
-body[data-q-align="left"] .ans{justify-content:flex-start;text-align:left}
+#answers .ans{justify-content:center;text-align:center}
+body[data-q-align="left"] #answers .ans{justify-content:flex-start;text-align:left}
 body[data-q-align="left"] .answers{align-self:flex-start;justify-self:start}
 body[data-q-align="left"] #qText,body[data-q-align="left"] .fb{text-align:left;align-self:flex-start;justify-self:start}
 /* Answer font choices (from the ?tune panel); Inter is the default */
