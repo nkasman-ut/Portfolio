@@ -58,13 +58,13 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 @media (min-width:600px){.top{padding-top:28px}}
 .top a{justify-self:start;white-space:nowrap;font-size:14px;font-weight:500;color:var(--ink);opacity:.7;text-decoration:none}
 .top a:hover{opacity:1}
-.top a:focus-visible{opacity:1;outline:3px solid var(--pink);outline-offset:2px;border-radius:4px}
+.top a:focus-visible{opacity:1;outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--ink);border-radius:4px}
 /* The mark is also a button: tap it to start over from the first screen */
 /* Padding makes a finger-sized tap area; the negative margin keeps it from moving the layout */
 .mark{border:0;background:none;cursor:pointer;transition:transform .15s ease-out;padding:11px 12px;margin:-11px -4px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
 .mark:hover{transform:rotate(-2deg) scale(1.04)}
 .mark:active{transform:scale(.97)}
-.mark:focus-visible{outline:3px solid var(--pink);outline-offset:4px;border-radius:6px}
+.mark:focus-visible{outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--ink);border-radius:6px}
 .counter{justify-self:end;font-size:14px;font-weight:600}
 /* The mark and the counter wait until the quiz starts; the counter goes again on the result screen */
 body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter,body[data-screen="done"] .top .counter{visibility:hidden}
@@ -125,7 +125,9 @@ body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-w
 .ans:nth-child(3n+2)::before{border-radius:34px 20px 38px 24px / 24px 34px 26px 36px;filter:url(#wobble2)}
 .ans:nth-child(3n)::before,#again::before{border-radius:28px 38px 20px 32px / 36px 26px 32px 22px;filter:url(#wobble3)}
 .ans:hover::before,.btn:not(.dark):hover::before{background:#fff}
-.ans:focus-visible,.btn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+/* Focus on answers and buttons: a hand-drawn pink ring with ink edges, wobbling like the buttons themselves */
+.ans:focus-visible,.btn:focus-visible{outline:none}
+.ans:focus-visible::after,.btn:focus-visible::after{content:"";position:absolute;inset:-9px;border:3px solid var(--pink);border-radius:30px 40px 32px 44px / 40px 30px 44px 32px;box-shadow:0 0 0 2px var(--ink),inset 0 0 0 2px var(--ink);filter:url(#wobble3);pointer-events:none}
 .ans:disabled{cursor:default}
 .ans.right::before{background:#E9DCC6;border-color:var(--brown)}
 .btn{justify-content:center;font-weight:600}
@@ -145,7 +147,9 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 /* The song picked from their answers: the first one they missed, or the title track for 11/11 */
 .song{margin-top:6px;font-size:clamp(20px,2vw,26px);font-weight:600}
 /* The right answer on the reveal, in Remi Wolf pink (a step deeper than her site's #DEA0C8): flat colour, no ink edge or glow */
-#answerText{color:var(--pink);text-shadow:none}
+/* A thin ink outline round the pink, like a graffiti fill and outline: the outline gives contrast on paper and light mud,
+   the pink gives it on dark mud. paint-order puts the stroke behind the fill, so only its outer half shows. */
+#answerText{color:var(--pink);text-shadow:none;-webkit-text-stroke:max(3px,.045em) var(--ink);paint-order:stroke fill}
 /* The record: a vinyl you tap to play the song they missed. It spins while Spotify plays. */
 .player{display:flex;flex-direction:column;align-items:center;gap:clamp(8px,1.6vh,14px);margin-top:clamp(8px,2vh,28px);width:100%}
 /* The record shrinks on short screens too, so the reveal fits on a small phone without scrolling */
@@ -158,7 +162,7 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
   box-shadow:0 10px 30px rgba(30,20,12,.35),0 0 0 6px rgba(246,242,236,.5);
   animation:spin 2.4s linear infinite;animation-play-state:paused}
 .record.is-playing{animation-play-state:running}
-.record:focus-visible{outline:3px solid var(--pink);outline-offset:6px}
+.record:focus-visible{outline:3px solid var(--pink);outline-offset:6px;box-shadow:0 10px 30px rgba(30,20,12,.35),0 0 0 6px var(--paper),0 0 0 11px var(--ink)}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* The centre label, in clay, with the song title and a play/pause mark */
 .record__label{position:absolute;inset:31%;border-radius:50%;background:#7A4E2E;color:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8%;
@@ -174,7 +178,7 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 .track{display:flex;align-items:center;justify-content:center;width:100%;min-height:42px;padding:6px 4px;border:0;border-bottom:1px solid rgba(30,20,12,.18);background:none;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;text-align:center}
 .track[aria-current="true"]{font-weight:700}
 .track:hover{background:rgba(246,242,236,.6)}
-.track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;border-radius:6px}
+.track:focus-visible{outline:3px solid var(--pink);outline-offset:2px;box-shadow:0 0 0 7px var(--ink);border-radius:6px}
 
 /* Reveal and result are centred: the words, the record, then the buttons */
 .result{align-items:center}
@@ -193,6 +197,10 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
    so the small text turns paper-light with no glow. Headings keep their ink and wiped-clean halo. */
 body[data-mud="full"] .top,body[data-mud="full"] .app{color:#FFFDFA;text-shadow:none}
 body[data-mud="full"] .meta,body[data-mud="full"] .small{color:#FFFDFA}
+/* The score sits on a pink blob: the same hand-made wobble as the buttons, but filled pink with no ink outline,
+   so it reads as a label, not something to tap. Ink on pink is 6.7:1, readable on paper and on any mud. */
+#scoreLine{position:relative;isolation:isolate;display:inline-block;margin-bottom:clamp(4px,1vw,12px);padding:7px 20px 8px;color:var(--ink);text-shadow:none;font-size:clamp(15px,1.4vw,18px);font-weight:700}
+#scoreLine::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--pink);border-radius:30px 18px 26px 16px / 18px 28px 16px 26px;filter:url(#wobble2)}
 body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 .airbrush{color:var(--ink)}
 [hidden]{display:none!important}
