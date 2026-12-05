@@ -47,7 +47,11 @@ button,a.btn{font:inherit;color:inherit}
 .card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
 /* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
 h1,h2{font-family:'Crosner','Rubik Wet Paint','Bricolage Grotesque',Inter,sans-serif;font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
-h1{font-size:clamp(34px,9vw,44px)}
+h1{font-size:clamp(42px,11vw,60px)}
+.intro{flex:1;justify-content:center;align-items:center;text-align:center;gap:32px}
+.intro .btn{align-self:stretch}
+/* The mud. mark and the counter only appear once the quiz starts */
+.app[data-screen="intro"] .bar{display:none}
 h2{font-size:clamp(26px,7.4vw,32px)}
 p{margin:0}
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
@@ -69,19 +73,16 @@ p{margin:0}
 .result{margin-top:clamp(40px,14vh,150px)}
 [hidden]{display:none!important}
 </style>
-<main class="app">
+<main class="app" data-screen="intro">
 <a class="back" href="/advent-2026.html">← Advent 2026</a>
 <header class="bar">
 <span class="chip mark airbrush">mud.</span>
 <span class="chip" id="counter">11 questions</span>
 </header>
 
-<section id="intro" class="card" aria-labelledby="introTitle">
-<p class="meta"><span>A Remi Wolf lyric quiz</span></p>
+<section id="intro" class="card intro" aria-labelledby="introTitle">
 <h1 id="introTitle" class="airbrush">How deep in the <em>Mud</em> are you?</h1>
-<p>Every question comes from a line on the album. Each right answer gets you muddier. Get all 11 and you're covered head to toe.</p>
-<button class="btn dark" id="start" type="button">Wash off and start</button>
-<p class="small">Day 4 of my advent of making. A fan project, not affiliated with Remi Wolf.</p>
+<button class="btn dark" id="start" type="button">Jump in</button>
 </section>
 
 <section id="quiz" hidden aria-labelledby="qText">
@@ -105,23 +106,9 @@ p{margin:0}
 <button class="btn" id="copy" type="button">Copy my result</button>
 <p class="small" id="copyText" hidden style="user-select:all"></p>
 <button class="btn" id="again" type="button">Wash off and play again</button>
+<p class="small">Day 4 of my advent of making. A fan project, not affiliated with Remi Wolf.</p>
 </div>
 </section>
-<style>
-.tune{margin-top:8px;font-size:14px}
-.tune summary{cursor:pointer;font-weight:600;color:var(--muted);min-height:44px;display:flex;align-items:center;list-style:none}
-.tune summary::-webkit-details-marker{display:none}
-.tune label{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.5em;align-items:center;gap:10px;min-height:44px;font-weight:500}
-.tune input{width:100%;accent-color:#5A3A22;height:28px}
-.tune output{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
-</style>
-<details class="tune" id="tune">
-<summary>Mud settings</summary>
-<label>Wet sheen <input type="range" id="sheen" min="0" max="1" step="0.01" value="0.35"><output id="sheenV">35</output></label>
-<label>Grain <input type="range" id="grain" min="0" max="1" step="0.01" value="0.6"><output id="grainV">60</output></label>
-<label>Type blur <input type="range" id="tb" min="0" max="8" step="0.1" value="3"><output id="tbV">3</output></label>
-<label>Softness <input type="range" id="soft" min="0.1" max="0.9" step="0.01" value="0.55"><output id="softV">55</output></label>
-</details>
 </main>
 
 <script>
@@ -425,16 +412,10 @@ function layout() {
   setLevel(keep, false);
 }
 
-/* Settings sliders */
-$('tb').addEventListener('input', (e) => { document.querySelector('.app').style.setProperty('--tb', e.target.value); $('tbV').textContent = e.target.value; });
-for (const k of ['sheen', 'grain', 'soft']) {
-  $(k).addEventListener('input', (e) => { set[k] = +e.target.value; $(k + 'V').textContent = Math.round(set[k] * 100); kick(); });
-}
-
 initGL();
 /* Quiz */
 let idx = 0, correct = 0;
-const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; };
+const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; document.querySelector('.app').dataset.screen = id; };
 
 function renderQuestion() {
   const q = Q[idx];
@@ -504,9 +485,8 @@ addEventListener('resize', () => {
   rt = setTimeout(() => { if (Math.abs(innerWidth - size[0]) > 60 || Math.abs(innerHeight - size[1]) > 160) layout(); }, 200);
 });
 
-/* Opening teaser: a few splats on the paper, washed off when you start */
+/* The start screen is clean paper */
 layout();
-setLevel(3, !calm.matches);
 }
 </script>
 </body>
