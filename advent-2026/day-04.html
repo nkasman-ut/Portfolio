@@ -80,11 +80,14 @@ p{margin:0}
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 #quiz{display:flex;flex-direction:column;gap:16px}
 /* Answers share one width, set by the longest answer in the quiz (measured in the script), so they never jump between questions */
-.answers{display:flex;flex-direction:column;gap:var(--ans-gap,clamp(10px,2.2vw,26px));width:min(100%,var(--ans-w,100%));align-self:flex-start;justify-self:start}
+.answers{display:flex;flex-direction:column;gap:var(--ans-gap,clamp(10px,2.2vw,26px));width:min(100%,var(--ans-w,100%));align-self:center;justify-self:center}
 body[data-ans-cols="2"] .answers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:min(100%,calc(2 * var(--ans-w,50%) + var(--ans-gap,26px)))}
-body[data-q-align="center"] .answers{align-self:center;justify-self:center}
-#qText{text-align:var(--q-align,left)}
-body[data-q-align="center"] #qText{text-align:center}
+/* Question screen is centred; ?tune can switch it to the left */
+#qText{text-align:center}
+.ans{justify-content:center;text-align:center}
+body[data-q-align="left"] .ans{justify-content:flex-start;text-align:left}
+body[data-q-align="left"] .answers{align-self:flex-start;justify-self:start}
+body[data-q-align="left"] #qText,body[data-q-align="left"] .fb{text-align:left;align-self:flex-start;justify-self:start}
 /* Answer font choices (from the ?tune panel); Inter is the default */
 body[data-ans-font="crosner"] .ans{font-family:Crosner,"Rubik Wet Paint",sans-serif;font-weight:400}
 body[data-ans-font="rubik"] .ans{font-family:"Rubik Wet Paint",sans-serif;font-weight:400}
@@ -104,7 +107,7 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 .btn{justify-content:center;font-weight:600}
 .btn.dark{color:var(--paper)}
 .btn.dark::before{background:var(--ink)}
-.fb{align-self:flex-start;padding:4px 0;font-size:15px;font-weight:500}
+.fb{align-self:center;justify-self:center;text-align:center;padding:4px 0;font-size:15px;font-weight:500}
 .fb:empty{display:none}
 .small{font-size:13px;color:var(--muted);font-weight:500}
 
@@ -253,7 +256,7 @@ if (new URLSearchParams(location.search).has('tune')) {
     { label: 'Question width', key: '--q-split', unit: '%', min: 25, max: 75, def: 47 },
     { label: 'Column gap', key: '--col-gap', unit: 'px', min: 0, max: 240, def: 72 },
     { label: 'Page width', key: '--page-max', unit: 'px', min: 600, max: 1800, step: 10, def: 1120 },
-    { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['left', 'Left'], ['center', 'Centre']], def: 'left' },
+    { label: 'Question align', key: 'qAlign', attr: 'qAlign', options: [['center', 'Centre'], ['left', 'Left']], def: 'center' },
     { label: 'Answer columns', key: 'ansCols', attr: 'ansCols', options: [['1', 'One'], ['2', 'Two']], def: '1' },
     { label: 'Answer spacing', key: '--ans-gap', unit: 'px', min: 0, max: 48, def: 26 },
     { label: 'Answer height', key: '--ans-h', unit: 'px', min: 40, max: 140, def: 70 },
@@ -677,9 +680,10 @@ function answer(k) {
 /* Their song: the first song they missed, in album order. A perfect run gets the title track. */
 const mySong = () => correct === 11 ? 'Covered In Mud' : Q[missed[0]].s;
 /* "You missed “Guess”" for one song, "You missed 3 songs" when there's a playlist; first person for the share image and text */
-const missText = (who) => correct === 11 ? who + ' didn’t miss a single one'
-  : missed.length === 1 ? who + ' missed “' + Q[missed[0]].s + '”'
-  : who + ' missed ' + (missed.length === 11 ? 'all 11' : missed.length + ' songs');
+const missText = (who) => correct === 11 ? 'Not a single spot missed'
+  : missed.length === 1 ? who + ' missed a spot: “' + Q[missed[0]].s + '”'
+  : missed.length === 11 ? who + ' missed every spot'
+  : who + ' missed ' + missed.length + ' spots';
 
 function finish() {
   const tier = TIERS[correct];
