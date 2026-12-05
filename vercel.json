@@ -10,6 +10,7 @@
     { "source": "/hi-222", "destination": "/hi-222.html" },
     { "source": "/memory-printer", "destination": "/memory-printer.html" },
     { "source": "/advent-2026", "destination": "/advent-2026.html" },
+    { "source": "/advent-2026/day-04-mud", "destination": "/advent-2026/day-04-mud.html" },
     { "source": "/resume", "destination": "/resume.html" }
   ],
   "functions": {
