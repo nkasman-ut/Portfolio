@@ -124,7 +124,7 @@ body:not([data-screen="reveal"]) .reveal-only,body:not([data-screen="done"]) .do
 #listen{flex:1;display:flex;flex-direction:column;justify-content:center;gap:clamp(20px,4vh,40px);text-align:center}
 .stack{display:flex;flex-direction:column;gap:10px}
 .tierH{font-size:var(--size-result,var(--result-auto));line-height:1}
-/* Reveal: "Splat. You got it" or "Clean miss. It was", the right answer big, then the song it's from */
+/* Reveal: "Splat. You got it" or "Missed a spot. It was", the right answer big, then the song it's from */
 .reveal-only{display:flex;flex-direction:column;align-items:center;gap:8px}
 .kicker{font-size:clamp(16px,1.6vw,20px);font-weight:600}
 .answerH{font-size:var(--size-reveal,var(--reveal-auto));line-height:1}
@@ -697,7 +697,7 @@ function answer(k) {
   if (document.body.dataset.screen !== 'quiz') return;
   const q = Q[idx], ok = k === q.r;
   if (ok) { correct++; setLevel(correct, !calm.matches); } else missed.push(idx);
-  $('kicker').textContent = ok ? 'Splat. You got it' : 'Clean miss. It was';
+  $('kicker').textContent = ok ? 'Splat. You got it' : 'Missed a spot. It was';
   $('answerText').textContent = clean(q.a[q.r]);
   $('fromLine').textContent = 'From “' + q.s + '”, track ' + (idx + 1);
   idx++;
