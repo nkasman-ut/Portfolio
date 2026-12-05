@@ -742,7 +742,7 @@ function answer(k) {
   $('answerText').textContent = clean(q.a[q.r]);
   $('fromLine').textContent = 'From “' + q.s + '”';
   idx++;
-  $('next').textContent = idx < 11 ? 'Next question' : 'See how muddy you are';
+  $('next').textContent = idx < 11 ? 'Next question' : 'See how deep you are';
   show('reveal');
   loadPlaylist([q], true);
   $('next').focus({ preventScroll: true });
