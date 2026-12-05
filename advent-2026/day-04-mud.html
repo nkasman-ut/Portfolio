@@ -112,6 +112,9 @@ p{margin:0}
 /* Start screen: the title and the button, centred */
 .intro{flex:1;justify-content:center;align-items:center;text-align:center;--gap:clamp(28px,4vw,48px);gap:var(--gap)}
 .intro .btn{width:min(100%,360px)}
+/* One line of context under the title: what the quiz is and how the mud works. Sits closer to the title than the button does. */
+.lede{margin:calc(var(--gap) * -0.45) 0 0;max-width:32ch;font-size:clamp(17px,1.7vw,21px);line-height:1.45;font-weight:500;color:var(--ink);text-wrap:balance}
+@media (min-width:900px){.lede{max-width:46ch}}
 
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 /* Every screen is centred in the window, top to bottom, at every size */
@@ -245,6 +248,7 @@ body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 <main class="app">
 <section id="intro" class="card intro" aria-labelledby="introTitle">
 <h1 id="introTitle" class="airbrush">How deep in the <em>Mud</em> are you?</h1>
+<p class="lede">A lyric quiz on Remi Wolf’s <i>Mud</i>. Every right answer lands a splat, so the more you know, the more covered in mud you’ll be.</p>
 <button class="btn dark" id="start" type="button">Jump in</button>
 </section>
 
