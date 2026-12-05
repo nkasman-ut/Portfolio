@@ -59,14 +59,19 @@ body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 .top a{justify-self:start;white-space:nowrap;font-size:14px;font-weight:500;color:var(--ink);opacity:.7;text-decoration:none}
 .top a:hover{opacity:1}
 .top a:focus-visible{opacity:1;outline:3px solid var(--pink);outline-offset:2px;border-radius:4px}
-.mark{padding:0 8px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
+/* The mark is also a button: tap it to start over from the first screen */
+/* Padding makes a finger-sized tap area; the negative margin keeps it from moving the layout */
+.mark{border:0;background:none;cursor:pointer;transition:transform .15s ease-out;padding:11px 12px;margin:-11px -4px;font-family:'Crosner','Rubik Wet Paint',var(--sans);font-weight:400;font-size:clamp(22px,5.5vw,36px);line-height:1;white-space:nowrap;word-spacing:.12em}
+.mark:hover{transform:rotate(-2deg) scale(1.04)}
+.mark:active{transform:scale(.97)}
+.mark:focus-visible{outline:3px solid var(--pink);outline-offset:4px;border-radius:6px}
 .counter{justify-self:end;font-size:14px;font-weight:600}
 /* The mark and the counter wait until the quiz starts; the counter goes again on the result screen */
 body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter,body[data-screen="done"] .top .counter{visibility:hidden}
 /* Phones: there isn't room for all three on one line, so the back link and counter share the first row
    and the mark gets its own row, centred, underneath */
 @media (max-width:599px){
-  .top{grid-template-columns:1fr auto;grid-template-areas:"back count" "mark mark";row-gap:6px}
+  .top{grid-template-columns:1fr auto;grid-template-areas:"back count" "mark mark";row-gap:12px}
   .top a{grid-area:back}.top .counter{grid-area:count}
   .mark{grid-area:mark;justify-self:center}
   body[data-screen="intro"] .top .mark{display:none}
@@ -193,7 +198,7 @@ body[data-mud="full"] .top a{color:#FFFDFA;opacity:.9}
 </style>
 <nav class="top">
 <a href="/advent-2026.html">← Advent 2026</a>
-<span class="mark airbrush">covered in mud</span>
+<button class="mark airbrush" id="home" type="button" aria-label="covered in mud: start over">covered in mud</button>
 <span class="counter" id="counter">11 questions</span>
 </nav>
 <main class="app">
@@ -725,7 +730,7 @@ function answer(k) {
   $('next').focus({ preventScroll: true });
 }
 $('next').addEventListener('click', () => {
-  if (controller) controller.pause();
+  stopMusic();
   if (idx < 11) { show('quiz'); renderQuestion(); $('answers').firstChild.focus({ preventScroll: true }); }
   else finish();
 });
@@ -870,6 +875,11 @@ function makeController(uri) {
     });
   });
 }
+/* Stop the song, and cancel one that's still waiting to start (otherwise a quick tap away can't beat the fallback below) */
+function stopMusic() {
+  playNext = false;
+  if (controller) controller.pause();
+}
 function pick(i, autoplay) {
   cur = i;
   const q = list[i], uri = 'spotify:track:' + q.t;
@@ -911,7 +921,15 @@ $('record').addEventListener('click', () => {
 (() => { const sc = document.createElement('script'); sc.src = 'https://open.spotify.com/embed/iframe-api/v1'; sc.async = true; document.head.appendChild(sc); })();
 
 $('start').addEventListener('click', start);
-$('again').addEventListener('click', () => { if (controller) controller.pause(); start(); });
+/* The "covered in mud" mark: back to the start screen, mud washed off, music stopped */
+$('home').addEventListener('click', () => {
+  stopMusic();
+  idx = 0; correct = 0; missed = [];
+  setLevel(0, false);
+  show('intro');
+  $('start').focus({ preventScroll: true });
+});
+$('again').addEventListener('click', () => { stopMusic(); start(); });
 
 /* Rebuild the mud only for real size changes, not the phone address bar sliding */
 let rt = null;
