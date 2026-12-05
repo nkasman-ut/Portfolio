@@ -11,7 +11,7 @@
 <style>
 /* VOICE: playful fan zine, a little filthy. IDEA: a sheet of paper that gets sprayed with mud as you prove you know the album.
    PICTURE: the mud itself, full-bleed behind everything. COLOUR and TYPE: cream paper, four muds from tan to near-black; Bricolage + Inter.
-   LAYOUT: one centred column of paper cards (max 460px) that stays readable on top of the mud, at any width. */
+   LAYOUT: one column on phones and tablets; on wide screens the question and answers sit side by side. Text stays readable on top of the mud. */
 @font-face{font-family:'Crosner';src:url('day-04/crosner.woff') format('woff');font-display:swap}
 :root{color-scheme:light;--paper:#F6F2EC;--ink:#1E140C;--brown:#5A3A22;--muted:#6E4A2E;--line:#E3D7C6}
 *{box-sizing:border-box;min-width:0}
@@ -22,7 +22,7 @@ button,a.btn{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-screen="intro">
 
 <style>
 .mud{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;z-index:0;pointer-events:none;display:block}
@@ -32,38 +32,55 @@ button,a.btn{font:inherit;color:inherit}
 
 
 <style>
-.app{position:relative;z-index:1;width:100%;max-width:460px;margin:0 auto;flex:1;padding:16px 16px 28px;display:flex;flex-direction:column;gap:14px}
-.bar{display:flex;justify-content:space-between;align-items:center}
-/* Back link sits in the window corner, the same place as on Days 1-3 */
+/* LAYOUT
+   Phones and tablets: one centred column (up to 560px wide).
+   Wide screens, 900px and up: the question sits on the left and the answers on the right, so the page uses the width.
+   Type sizes grow with the window (the vw values), between a floor and a ceiling. */
+:root{--tb:3;--pad:16px;
+  --title-auto:clamp(42px,11vw,128px);
+  --question-auto:clamp(26px,7.4vw,48px);
+  --result-auto:clamp(46px,12vw,96px);
+  --button-auto:17px}
+@media (min-width:600px){:root{--pad:36px}
+  /* Tablets: centre the quiz in the window instead of leaving the bottom half empty */
+  #quiz{flex:1;justify-content:center}}
+@media (min-width:900px){:root{--question-auto:clamp(40px,4.2vw,68px);--result-auto:clamp(72px,7.5vw,128px);--button-auto:18px}}
 body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
-.top{position:relative;z-index:1;padding:28px 36px 0;font-size:14px;font-weight:500;text-shadow:0 0 5px var(--paper),0 0 12px var(--paper),0 0 22px var(--paper)}
-.top a{color:var(--ink);opacity:.7;text-decoration:none}
+/* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
+.top,.app{text-shadow:0 0 1px var(--paper),0 0 5px var(--paper),0 0 12px var(--paper),0 0 22px var(--paper),0 0 34px var(--paper)}
+/* Airbrushed type: a soft ink edge, then the paper halo */
+.airbrush{text-shadow:0 0 calc(var(--tb)*.35px) rgba(30,20,12,.95),0 0 calc(var(--tb)*1.3px) rgba(30,20,12,.5),0 0 calc(var(--tb)*3.2px) rgba(30,20,12,.22),0 0 18px var(--paper),0 0 30px var(--paper),0 0 44px var(--paper)}
+
+/* One top bar across the window: back link (where Days 1-3 put it), the mud. mark, the question counter */
+.top{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:20px var(--pad) 0}
+@media (min-width:600px){.top{padding-top:28px}}
+.top a{justify-self:start;font-size:14px;font-weight:500;color:var(--ink);opacity:.7;text-decoration:none}
 .top a:hover{opacity:1}
 .top a:focus-visible{opacity:1;outline:3px solid #C9772E;outline-offset:2px;border-radius:4px}
-@media (max-width:600px){.top{padding:20px 16px 0}}
-.chip{padding:6px 4px;font-size:14px;font-weight:600}
-.mark{padding:0 8px;display:inline-flex}
-.mark{font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;font-weight:400;font-size:36px;line-height:1}
-/* Airbrushed type: a soft ink edge, then the paper halo */
-.app{--tb:3}
-.airbrush{text-shadow:0 0 calc(var(--tb)*.35px) rgba(30,20,12,.95),0 0 calc(var(--tb)*1.3px) rgba(30,20,12,.5),0 0 calc(var(--tb)*3.2px) rgba(30,20,12,.22),0 0 18px var(--paper),0 0 30px var(--paper),0 0 44px var(--paper)}
-/* No cards: text sits straight on the paper, with a soft paper-coloured halo that wipes the mud back wherever there is text */
-.app{text-shadow:0 0 1px var(--paper),0 0 5px var(--paper),0 0 12px var(--paper),0 0 22px var(--paper),0 0 34px var(--paper)}
+.mark{padding:0 8px;font-family:'Crosner','Rubik Wet Paint',Inter,sans-serif;font-weight:400;font-size:36px;line-height:1}
+.counter{justify-self:end;font-size:14px;font-weight:600}
+/* The mud. mark and the counter wait until the quiz starts */
+body[data-screen="intro"] .top .mark,body[data-screen="intro"] .top .counter{visibility:hidden}
+
+.app{position:relative;z-index:1;width:100%;max-width:calc(560px + 2 * var(--pad));margin:0 auto;flex:1;padding:24px var(--pad) 32px;display:flex;flex-direction:column}
+@media (min-width:900px){.app{max-width:calc(1120px + 2 * var(--pad));padding-bottom:56px}}
 .card{display:flex;flex-direction:column;gap:12px;padding:4px 0}
 /* Crosner has no punctuation beyond , and . so ? ' - fall back to Rubik Wet Paint */
 h1,h2{font-family:'Crosner','Rubik Wet Paint','Bricolage Grotesque',Inter,sans-serif;font-weight:400;margin:0;line-height:1.1;letter-spacing:.01em;word-spacing:.12em;text-wrap:balance}
-h1{font-size:var(--size-title,clamp(42px,11vw,60px))}
-.intro{flex:1;justify-content:center;align-items:center;text-align:center;gap:32px}
-.intro .btn{align-self:stretch}
-/* The mud. mark and the counter only appear once the quiz starts */
-.app[data-screen="intro"] .bar{display:none}
-h2{font-size:var(--size-question,clamp(26px,7.4vw,32px))}
+h1{font-size:var(--size-title,var(--title-auto))}
+h2{font-size:var(--size-question,var(--question-auto))}
 p{margin:0}
+
+/* Start screen: the title and the button, centred */
+.intro{flex:1;justify-content:center;align-items:center;text-align:center;gap:clamp(28px,4vw,48px)}
+.intro .btn{width:min(100%,360px)}
+
 .meta{display:flex;justify-content:space-between;gap:12px;font-size:13px;font-weight:600;color:var(--muted)}
 .meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;box-shadow:0 0 0 3px var(--paper),0 0 14px 6px var(--paper)}
 .meter i{display:block;height:100%;width:0;background:var(--brown);border-radius:4px;transition:width .4s ease}
+#quiz{display:flex;flex-direction:column;gap:16px}
 .answers{display:flex;flex-direction:column;gap:10px}
-.ans,.btn{display:flex;align-items:center;min-height:54px;padding:12px 18px;border-radius:16px;border:2px solid var(--ink);background:#FFFDFA;font-size:var(--size-button,17px);font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
+.ans,.btn{display:flex;align-items:center;min-height:54px;padding:12px 18px;border-radius:16px;border:2px solid var(--ink);background:#FFFDFA;font-size:var(--size-button,var(--button-auto));font-weight:500;text-align:left;cursor:pointer;text-decoration:none;text-shadow:none}
 .ans:hover{background:#fff}
 .ans:focus-visible,.btn:focus-visible{outline:3px solid #C9772E;outline-offset:2px}
 .ans:disabled{cursor:default}
@@ -75,18 +92,32 @@ p{margin:0}
 .fb{align-self:flex-start;padding:4px 0;font-size:15px;font-weight:500}
 .fb:empty{display:none}
 .small{font-size:13px;color:var(--muted);font-weight:500}
+
+/* Result */
+#done{flex:1;display:flex;flex-direction:column}
 .stack{display:flex;flex-direction:column;gap:10px;margin-top:auto}
-.tierH{font-size:var(--size-result,clamp(46px,14vw,64px));line-height:1}
+.tierH{font-size:var(--size-result,var(--result-auto));line-height:1}
 .result{margin-top:clamp(40px,14vh,150px)}
+
+/* Wide screens: question (or result) on the left, answers (or share buttons) on the right, centred in the window */
+@media (min-width:900px){
+  #quiz,#done{flex:1;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:clamp(48px,6vw,96px);row-gap:16px;align-items:center;align-content:center}
+  #quiz .card{grid-row:1 / span 2;gap:20px}
+  #quiz .answers,#quiz .fb{grid-column:2}
+  .answers{gap:12px}
+  /* Keep a line for the feedback so the answers don't jump when it appears */
+  .fb,.fb:empty{display:block;min-height:1.9em;font-size:16px}
+  .result{margin-top:0}
+  #done .stack{margin-top:0}
+}
 [hidden]{display:none!important}
 </style>
-<nav class="top"><a href="/advent-2026.html">← Advent 2026</a></nav>
-<main class="app" data-screen="intro">
-<header class="bar">
-<span class="chip mark airbrush">mud.</span>
-<span class="chip" id="counter">11 questions</span>
-</header>
-
+<nav class="top">
+<a href="/advent-2026.html">← Advent 2026</a>
+<span class="mark airbrush">mud.</span>
+<span class="counter" id="counter">11 questions</span>
+</nav>
+<main class="app">
 <section id="intro" class="card intro" aria-labelledby="introTitle">
 <h1 id="introTitle" class="airbrush">How deep in the <em>Mud</em> are you?</h1>
 <button class="btn dark" id="start" type="button">Jump in</button>
@@ -98,11 +129,11 @@ p{margin:0}
 <h2 id="qText" class="airbrush"></h2>
 <div class="meter" aria-hidden="true"><i id="meter"></i></div>
 </div>
-<div class="answers" id="answers" style="margin-top:14px"></div>
-<p class="fb" id="fb" aria-live="polite" style="margin-top:14px"></p>
+<div class="answers" id="answers"></div>
+<p class="fb" id="fb" aria-live="polite"></p>
 </section>
 
-<section id="done" hidden class="stack" style="margin-top:0;flex:1">
+<section id="done" hidden>
 <div class="card result">
 <p class="meta" style="justify-content:flex-start"><span id="scoreLine">You scored 0 / 11. You're…</span></p>
 <h2 class="tierH airbrush" id="tierText"></h2>
@@ -140,7 +171,7 @@ p{margin:0}
 </details>
 <script>
 if (new URLSearchParams(location.search).has('tune')) {
-  const panel = document.getElementById('sizer'), root = document.documentElement, KEY = 'day4-text-sizes';
+  const panel = document.getElementById('sizer'), root = document.documentElement, KEY = 'day4-text-sizes-v2';
   const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
   const inputs = [...panel.querySelectorAll('input[data-var]')];
   const wob = document.getElementById('wobbleIn'), map = document.getElementById('wobbleMap');
@@ -474,7 +505,7 @@ function layout() {
 initGL();
 /* Quiz */
 let idx = 0, correct = 0;
-const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; document.querySelector('.app').dataset.screen = id; };
+const show = (id) => { for (const s of ['intro', 'quiz', 'done']) $(s).hidden = s !== id; document.body.dataset.screen = id; };
 
 function renderQuestion() {
   const q = Q[idx];
