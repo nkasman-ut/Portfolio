@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Covered in Mud Quiz</title>
+<meta name="description" content="How well do you know Remi Wolf’s Mud? Every right answer lands a splat. How deep are you?">
+<link rel="canonical" href="https://natkasman.com/advent-2026/day-04-mud">
+<!-- Link previews on X, Threads, iMessage and the rest: one fixed card for everyone -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nathalia Kasman">
+<meta property="og:title" content="Covered in Mud Quiz">
+<meta property="og:description" content="How well do you know Remi Wolf’s Mud? Every right answer lands a splat. How deep are you?">
+<meta property="og:url" content="https://natkasman.com/advent-2026/day-04-mud">
+<meta property="og:image" content="https://natkasman.com/advent-2026/day-04/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cream paper splattered with brown mud, with the words How deep in the Mud are you? in graffiti lettering">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -818,7 +831,8 @@ function finish() {
   $('missLine').textContent = missText('You');
   $('tierText').focus({ preventScroll: true });
   loadPlaylist(correct === 11 ? [Q.find((q) => q.s === 'Covered In Mud')] : missed.map((i) => Q[i]));
-  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you?';
+  /* The caption links back to the quiz (always the live address, even from a local or preview copy) */
+  const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + missText('I') + '. How deep are you? ' + document.querySelector('link[rel=canonical]').href;
   $('share').dataset.msg = msg;
   $('shareNote').hidden = true;
 }
