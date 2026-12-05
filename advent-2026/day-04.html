@@ -158,8 +158,8 @@ body[data-ans-font="inter"] .ans{font-family:Inter,system-ui,sans-serif}
 <p class="song"><span class="small" id="songLabel">Your next listen</span><strong id="songName"></strong></p>
 </div>
 <div class="stack">
-<a class="btn dark" id="shareX" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener">Share on X</a>
-<p class="small" id="shareNote" hidden>Your result image is saved. Add it to your post on X.</p>
+<button class="btn dark" id="share" type="button">Share</button>
+<p class="small" id="shareNote" hidden>Your result image is saved, ready to post.</p>
 <button class="btn" id="again" type="button">Wash off and play again</button>
 <p class="small">Day 4 of my advent of making. A fan project, not affiliated with Remi Wolf.</p>
 </div>
@@ -637,8 +637,7 @@ function finish() {
   $('songLabel').textContent = correct === 11 ? 'Your song' : 'Your next listen, the first one you missed';
   $('songName').textContent = '“' + song + '”';
   const msg = 'I’m ' + (correct === 11 ? 'Covered In Mud' : tier.toLowerCase()) + ': ' + correct + '/11 on the Remi Wolf “Mud” lyric quiz. ' + (correct === 11 ? 'My song: “' : 'My next listen: “') + song + '.” How deep are you?';
-  $('shareX').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(msg);
-  $('shareX').dataset.msg = msg;
+  $('share').dataset.msg = msg;
   $('shareNote').hidden = true;
 }
 
@@ -652,10 +651,9 @@ function start() {
 }
 
 /* SHARE CARD
-   X can't take an image through a link, so the button makes a 1080x1080 PNG of the result:
-   the player's own mud as the background, their tier in Crosner on a wiped-clean patch.
-   Phones open the share sheet with the image attached (X is in it); on a computer the image
-   downloads and X opens in a new tab with the text filled in, ready for the image. */
+   The Share button makes a 1080x1080 PNG of the result: the player's own mud as the background,
+   their tier in Crosner on a wiped-clean patch. It opens the device's share sheet with the image
+   and text attached. Browsers without a share sheet save the image instead. */
 const CARD = 1080;
 const shareHead = (c) => c === 0 ? 'I am squeaky clean'
   : c === 11 ? 'I am Covered In Mud'
@@ -726,15 +724,13 @@ function dataUrlToFile(url, name) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new File([bytes], name, { type: 'image/png' });
 }
-$('shareX').addEventListener('click', (e) => {
+$('share').addEventListener('click', (e) => {
   const url = makeCard(), file = dataUrlToFile(url, 'how-muddy-are-you.png'), msg = e.currentTarget.dataset.msg || '';
-  /* Share sheet only on phones, where X is in it. On a computer (the Mac sheet has no X) go straight to X. */
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-    e.preventDefault();
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
     navigator.share({ files: [file], text: msg }).catch(() => {});
     return;
   }
-  /* No share sheet: save the image, and let the link carry on to X with the text filled in */
+  /* No share sheet in this browser: save the image instead */
   const a = document.createElement('a');
   a.href = url; a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
