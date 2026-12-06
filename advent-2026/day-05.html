@@ -50,12 +50,12 @@
 
     /* Shell picker: a column of three down the left edge, centred, so the shell keeps the full height */
     .shells {
-      position: fixed; z-index: 3; left: 28px; top: 50%; transform: translateY(-50%);
+      position: fixed; z-index: 3; left: 24px; top: 50%; transform: translateY(-50%);
       display: flex; flex-direction: column; gap: 12px;
     }
-    /* Each button is a little picture of its shell; the chosen one sits on a soft disc, the others are faded */
+    /* Each button is a little picture of its shell; the chosen one sits on a soft rounded square, the others are faded */
     .shells button {
-      position: relative; width: 60px; height: 60px; padding: 2px; border: 0; border-radius: 50%;
+      position: relative; width: 76px; height: 76px; padding: 10px; border: 0; border-radius: 20px;
       background: transparent; cursor: pointer;
       opacity: .6; transition: opacity .2s, background-color .2s, transform .2s;
     }
@@ -65,7 +65,7 @@
     .shells button:active { transform: scale(.94); }
     .shells button[aria-pressed="true"] {
       opacity: 1; background: color-mix(in oklab, var(--bg) 55%, white);
-      box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 75%, transparent);
+      box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 55%, transparent);
     }
     .shells button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
     .top a:hover { text-decoration: underline; }
@@ -125,10 +125,10 @@
       .top { padding: 24px 24px 0; }
       .readout { padding-bottom: 32px; }
       .shells { left: 10px; gap: 8px; }
-      .shells button { width: 48px; height: 48px; }
+      .shells button { width: 58px; height: 58px; padding: 7px; border-radius: 16px; }
       .shells button img { width: 44px; height: 44px; }
       /* On narrow screens the shell and its number move over to clear the picker column */
-      .stage, .readout { margin-left: 58px; }
+      .stage, .readout { margin-left: 64px; }
     }
   </style>
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
