@@ -88,13 +88,28 @@
       border: 2px solid var(--ink); border-radius: 50%; opacity: .8;
     }
     .shell canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-    /* Grain: a faint paper-like noise over the whole background (under the shell, so the pearl stays clean).
-       Soft-light blending, so it reads the same on light and dark background colours. */
+    /* A soft shadow on the ground under the shell: follows its footprint as it turns, and fades a little
+       as it rises on the swell. Placed every frame from the shell's outline (see LOOP). */
+    .shell__shadow {
+      position: absolute; left: 0; top: 0; width: 100px; height: 100px;
+      transform-origin: 0 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(closest-side, rgba(84, 62, 38, .28), rgba(84, 62, 38, .11) 55%, rgba(84, 62, 38, 0));
+      filter: blur(3px);
+    }
+    /* Texture over the whole background (under the shell, so the pearl stays clean), all soft-light blended:
+       a fine grain (::before), then broad soft mottling and faint fibres (::after), like sand or handmade paper. */
     body::before {
       content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
       background-size: 220px 220px;
-      mix-blend-mode: soft-light; opacity: .4;
+      mix-blend-mode: soft-light; opacity: .7;
+    }
+    body::after {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .4' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+      background-size: 600px 600px, 160px 160px;
+      mix-blend-mode: soft-light; opacity: .55;
     }
 
     /* Readout: just the volume, big. (The hint line only appears if WebGL is missing.) */
@@ -156,6 +171,7 @@
     <div class="shell" id="shell" tabindex="0" role="slider"
          aria-label="Seashell volume" aria-describedby="shellHelp"
          aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="shell__shadow" id="shadow" aria-hidden="true"></div>
       <canvas id="gl" aria-hidden="true"></canvas>
     </div>
   </main>
@@ -534,7 +550,10 @@ function getShell(name) {
   useShape(SHAPES[name]);
   const m = buildShell();
   const buf = (data, target = gl.ARRAY_BUFFER) => { const bf = gl.createBuffer(); gl.bindBuffer(target, bf); gl.bufferData(target, data, gl.STATIC_DRAW); return bf; };
-  built[name] = { name, ap: m.ap, turns: m.turns, count: m.count,
+  // A sparse sample of the outline, for placing the shadow under it
+  const nv = m.pos.length / 3, step = Math.max(1, Math.floor(nv / 2500)), pts = [];
+  for (let i = 0; i < nv; i += step) pts.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
+  built[name] = { name, ap: m.ap, turns: m.turns, count: m.count, pts: new Float32Array(pts),
     pos: buf(m.pos), nrm: buf(m.nrm), aux: buf(m.aux), idx: buf(m.idx, gl.ELEMENT_ARRAY_BUFFER) };
   return built[name];
 }
@@ -898,6 +917,26 @@ function perspective(fovy, aspect, near, far) {
   return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
 }
 
+// The shadow: under the lowest point of the shell as drawn (ignoring the swell's rise and fall), as wide as
+// its footprint, smaller and lighter when the swell lifts it
+const shadowEl = document.getElementById('shadow');
+function placeShadow(m, dist, fov, fade) {
+  const R = mul3(m.rot, rotation()), p = shell.pts, f = 1 / Math.tan(fov / 2), half = H_ / 2;
+  let lo = -1e9, x0 = 1e9, x1 = -1e9, sum = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = (R[0] * p[i] + R[3] * p[i + 1] + R[6] * p[i + 2]) * m.scale + m.x;
+    const y = (R[1] * p[i] + R[4] * p[i + 1] + R[7] * p[i + 2]) * m.scale + 0.02;
+    const z = (R[2] * p[i] + R[5] * p[i + 1] + R[8] * p[i + 2]) * m.scale - dist;
+    const k = f * half / -z, sx = W_ / 2 + x * k, sy = half - y * k;
+    if (sy > lo) lo = sy; if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; sum += sx;
+  }
+  const lift = 1 - m.y * 3;                       // m.y > 0: risen on the swell
+  const w = Math.max(40, (x1 - x0) * 0.78) * lift, h = Math.max(10, w * 0.15);
+  const cx = (sum / (p.length / 3) + (x0 + x1) / 2) / 2, top = lo + 4 - h * 0.35;   // under the bulk of it
+  shadowEl.style.transform = `translate(${(cx - w / 2).toFixed(1)}px, ${top.toFixed(1)}px) scale(${(w / 100).toFixed(3)}, ${(h / 100).toFixed(3)})`;
+  shadowEl.style.opacity = (fade * Math.min(1, lift)).toFixed(3);
+}
+
 function frame(t) {
   if (!dragging && !reduce) {
     if (vX || vY) turn(vX, vY);
@@ -924,6 +963,7 @@ function frame(t) {
   gl.uniform3f(U.uCam, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.drawElements(gl.TRIANGLES, shell.count, gl.UNSIGNED_INT, 0);
+  placeShadow(m, dist, fov, fade);
 
   // Volume
   tidy();
