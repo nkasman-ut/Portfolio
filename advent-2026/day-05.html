@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day 5 — Advent 2026</title>
+  <meta name="description" content="A pearl seashell volume knob: turn its opening toward you to turn it up." />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* IDEA: a seashell is a speaker you already know how to use. Hold the opening toward you and it's loud;
+       turn it away and it goes quiet. The shell is the volume knob.
+       LOOK: one pearl shell floating on pale sand with a faint grain, the type in sand's complementary blue. Nacre: silvery lilac with wavy fibrous streaks that flash pink, blue and gold
+       (thin-film interference), and broad mirror highlights that slide over it as it turns. */
+    @font-face {
+      font-family: "Tagada";
+      src: url("../assets/Tagada-Regular.woff2") format("woff2");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    :root {
+      /* Warm, pale sand, and text in its complement: a deep blue */
+      --bg: #E2DBD0;
+      --ink: #274C86;
+      --font-accent: "Tagada", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      height: 100dvh;
+    }
+    .top {
+      position: relative; z-index: 4;
+      padding: 32px 40px 0;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 14px; font-weight: 500;
+    }
+    .top a { color: inherit; text-decoration: none; text-underline-offset: 3px; }
+
+    /* Shell picker: a column of three down the left edge, centred, so the shell keeps the full height */
+    .shells {
+      position: fixed; z-index: 3; left: 24px; top: 50%; transform: translateY(-50%);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    /* Each button is a little picture of its shell; the chosen one sits on a soft rounded square, the others are faded */
+    .shells button {
+      position: relative; width: 76px; height: 76px; padding: 10px; border: 0; border-radius: 20px;
+      background: transparent; cursor: pointer;
+      opacity: .6; transition: opacity .2s, background-color .2s, transform .2s;
+    }
+    .shells button img { display: block; width: 56px; height: 56px; pointer-events: none; }
+    .shells button img:not([src]) { visibility: hidden; }   /* until its picture is drawn */
+    .shells button:hover { opacity: .8; }
+    .shells button:active { transform: scale(.94); }
+    .shells button[aria-pressed="true"] {
+      opacity: 1; background: color-mix(in oklab, var(--bg) 55%, white);
+      box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 55%, transparent);
+    }
+    .shells button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    .top a:hover { text-decoration: underline; }
+    .top a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    /* The shell fills the stage; the canvas is the drag surface and the slider */
+    .stage { position: relative; z-index: 1; flex: 1; min-height: 0; }
+    .shell {
+      position: absolute; inset: 0;
+      cursor: grab; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      outline: none;
+    }
+    .shell.is-dragging { cursor: grabbing; }
+    .shell:focus-visible::after {
+      content: ""; position: absolute; left: 50%; top: 50%;
+      width: min(52vh, 70vw); height: min(72vh, 90vw);
+      transform: translate(-50%, -50%);
+      border: 2px solid var(--ink); border-radius: 50%; opacity: .8;
+    }
+    .shell canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    /* A soft shadow on a fixed floor under the shell; its shape follows the shell's footprint as it turns.
+       Placed every frame (see placeShadow). */
+    .shell__shadow {
+      position: absolute; left: 0; top: 0; width: 100px; height: 100px;
+      transform-origin: 0 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(closest-side, rgba(84, 62, 38, .28), rgba(84, 62, 38, .11) 55%, rgba(84, 62, 38, 0));
+      filter: blur(3px);
+    }
+    /* Texture over the whole background (under the shell, so the pearl stays clean), all soft-light blended:
+       a fine grain (::before), then broad soft mottling and faint fibres (::after), like sand or handmade paper. */
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+      mix-blend-mode: soft-light; opacity: .7;
+    }
+    body::after {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006 .009' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.04 .4' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+      background-size: 600px 600px, 160px 160px;
+      mix-blend-mode: soft-light; opacity: .55;
+    }
+
+    /* Readout: just the volume, big. (The hint line only appears if WebGL is missing.) */
+    .readout {
+      position: relative; z-index: 2;
+      text-align: center;
+      padding: 0 24px 44px;
+      pointer-events: none;
+    }
+    .readout__value {
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(40px, 5vw, 64px); line-height: .9; letter-spacing: -0.05em;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .readout__value small { font-size: .42em; letter-spacing: -0.02em; margin-left: .05em; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+    .readout__hint { margin: 10px 0 0; font-size: 14px; opacity: .8; min-height: 1.5em; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .shells button { transition: none; }
+      .shells button:active { transform: none; }
+    }
+    @media (max-width: 720px) {
+      .top { padding: 24px 24px 0; }
+      .readout { padding-bottom: 32px; }
+      /* On narrow screens the picker becomes a row between the shell and its number,
+         so the shell gets the full width */
+      .shells {
+        position: relative; left: auto; top: auto; transform: none; order: 2;
+        flex-direction: row; justify-content: center; gap: 10px; padding: 4px 24px 14px;
+      }
+      .stage { order: 1; }
+      .readout { order: 3; }
+      .shells button { width: 58px; height: 58px; padding: 7px; border-radius: 16px; }
+      .shells button img { width: 44px; height: 44px; }
+    }
+  </style>
+  <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
+</head>
+<body>
+  <nav class="top">
+    <a href="/advent-2026">← Advent 2026</a>
+    <span>Day 5</span>
+  </nav>
+  <div class="shells" id="shells" role="group" aria-label="Shell">
+    <button type="button" data-shell="conch" aria-label="Conch" title="Conch"><img alt="" width="56" height="56"></button>
+    <button type="button" data-shell="turban" aria-label="Turban" title="Turban"><img alt="" width="56" height="56"></button>
+    <button type="button" data-shell="star" aria-label="Star" title="Star"><img alt="" width="56" height="56"></button>
+  </div>
+
+  <main class="stage">
+    <h1 class="sr-only">Day 5: a seashell volume knob</h1>
+    <p class="sr-only" id="shellHelp">Turn the opening toward you to turn it up; the sound comes from the side it points to.
+      Arrow keys turn it, Home turns it away, End turns it toward you.</p>
+    <div class="shell" id="shell" tabindex="0" role="slider"
+         aria-label="Seashell volume" aria-describedby="shellHelp"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="shell__shadow" id="shadow" aria-hidden="true"></div>
+      <canvas id="gl" aria-hidden="true"></canvas>
+    </div>
+  </main>
+
+  <div class="readout">
+    <p class="readout__value" aria-hidden="true"><span id="vol">0</span><small>%</small></p>
+    <p class="readout__hint" id="hint" role="status" hidden></p>
+  </div>
+
+<script>
+/* ============================================================
+   THE SHELLS, grown the way shells grow.
+   A cross-section (the whorl's profile) is swept along a logarithmic spiral that drops down the axis
+   as it widens. The tube is left open at the end: that's the aperture, the "speaker".
+   Three shells from the reference photos, each with its own sea in it:
+     conch   a horse conch: tall spire, knobbed shoulders, a long canal. Pebble beach waves (the recorded track).
+     turban  a turban shell: round, fat whorls, a low spire, a round mouth. A tide pool: lapping water and bubbles.
+     star    a star shell: a flat coil with long spines round its edge. The deep sea: a low rumble and distant whales.
+   ============================================================ */
+const SHAPES = {
+  conch: {
+    TURNS: 7.2,          // whorls from apex to aperture
+    W: 1.72,             // how much wider each whorl is than the one before
+    RC: 0.78, A: 0.78, B: 1.18,   // whorl centre's distance from the axis, half-width, half-height
+    H: 3.25,             // how far each whorl drops down the axis (relative to its size)
+    LC: 1.35,            // canal length (0: no canal)
+    exLow: 0.55, exHigh: 0.8,     // fullness of the profile below / above its widest point (1 = ellipse)
+    shoulderFlat: 0.10, shoulderSlope: 0.55, bulge1: 0.16, bulge2: 0.30,
+    knobs: 9, knobAmp: 0.3, knobAmp2: 0.07,
+    cordAmp: 0.0045, cordFreq: 21,
+    spines: 0,
+    lipFlare: 0.12, lipOut: 0.32, thickBase: 0.035, thickLip: 0.075,
+    NU: 900, vRemap: 0.6,
+    tilt: 0.32, pitch: 0.12,      // resting pose: leaning a little, spire to the left, like the photo
+  },
+  turban: {
+    TURNS: 4.6, W: 2.3, RC: 0.9, A: 0.86, B: 0.9, H: 2.2, LC: 0,
+    exLow: 0.85, exHigh: 0.9, shoulderFlat: 0.04, shoulderSlope: 0.2, bulge1: 0.06, bulge2: 0.06,
+    knobs: 0, knobAmp: 0, knobAmp2: 0,
+    cordAmp: 0.0025, cordFreq: 12,
+    spines: 0,
+    lipFlare: 0.06, lipOut: 0.12, thickBase: 0.04, thickLip: 0.065,
+    NU: 1000, vRemap: 0.2,
+    size: 0.74,          // drawn smaller than the others: it's wide all over, so fitting its longest side makes it look huge
+    tilt: 0.28, pitch: 0.32,
+  },
+  star: {
+    TURNS: 5, W: 2.0, RC: 0.95, A: 0.9, B: 0.48, H: 1.35, LC: 0,
+    exLow: 0.9, exHigh: 0.9, shoulderFlat: 0, shoulderSlope: 0.25, bulge1: 0, bulge2: 0,
+    knobs: 0, knobAmp: 0, knobAmp2: 0,
+    cordAmp: 0.0015, cordFreq: 18,
+    spines: 8, spineAmp: 1.15, spineW: 0.24, spineSharp: 16,   // spines per turn, length, width, pointiness
+    lipFlare: 0.04, lipOut: 0.08, thickBase: 0.04, thickLip: 0.05,
+    NU: 1400, vRemap: 0.2,
+    tilt: 0.12, pitch: 1.0,       // tipped toward you, so you see the coil and its spines from above
+  },
+};
+// The shape being built: these are read by shellPoint, buildShell and centreAt
+let P, TURNS, W, b, T, RC, A, B, H, LC;
+function useShape(sp) {
+  P = sp; ({ TURNS, W, RC, A, B, H, LC } = sp);
+  b = Math.log(W) / (2 * Math.PI); T = 2 * Math.PI * TURNS;
+}
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const wrapPI = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/* One point on the shell, in shell space (z = axis, apex at the origin). Returns [x,y,z,cavity] */
+function shellPoint(theta, v) {
+  const g = Math.exp(b * (theta - T));
+  const sv = Math.sin(v), cv = Math.cos(v);
+  const down = Math.max(0, -sv), up = Math.max(0, sv), out = Math.max(0, cv);
+
+  // Fuller than an ellipse on the outer side (a superellipse), most of all below the widest point,
+  // so the body whorl is round and only pinches in near the canal
+  const ex = sv < 0 ? P.exLow : P.exHigh;
+  let x = A * Math.sign(cv) * Math.pow(Math.abs(cv), cv > 0 ? ex : 1), y = B * sv;
+  // Shoulder: a flatter, slightly angular top on the outer side
+  y -= P.shoulderFlat * B * up * up * up;
+  // Sloping shoulder: the outer top runs downhill, so the spire reads as a cone, not a stack of rings
+  y -= P.shoulderSlope * Math.max(0, x) * up;
+  // Body bulges just under the shoulder
+  x += P.bulge1 * A * out * Math.max(0, 1 - Math.abs(sv + 0.05) * 1.8);
+  x += P.bulge2 * A * out * Math.exp(-Math.pow((sv + 0.5) / 0.32, 2));
+  if (LC > 0) {
+    // Canal: only the very bottom of the profile narrows, drifts in to the axis and stretches down,
+    // so the body stays round above it
+    const dc = Math.pow(down, 6);
+    x = x * (1 - 0.8 * dc) - RC * 0.85 * dc;
+    y -= 0.25 * B * Math.pow(down, 2.5) * (out > 0 ? 1 : 0.6);
+    // Long only near the aperture (older ones get covered)
+    const canal = 0.3 + 0.7 * smooth(T - 1.1 * Math.PI, T - 0.2, theta);
+    y -= LC * canal * Math.pow(down, 9.0);
+  }
+
+  // Surface relief
+  const growth = smooth(T - 3.2 * 2 * Math.PI, T - 1.2 * 2 * Math.PI, theta);        // knobs show on the later whorls
+  const kv = Math.exp(-Math.pow(wrapPI(v - 0.62) / 0.34, 2));
+  const kv2 = Math.exp(-Math.pow(wrapPI(v + 0.05) / 0.22, 2));
+  const kt = Math.pow(0.5 + 0.5 * Math.cos(theta * P.knobs), 2.4);
+  const knob = (P.knobAmp * kv + P.knobAmp2 * kv2) * kt * (0.35 + 0.65 * growth);
+  // Spiral cords: soft, low ridges, fading out down the canal
+  const cords = P.cordAmp * Math.sin(v * P.cordFreq + 1.3) * (1 - down);
+  // Spines (star shell): long points round the outer edge, on the later whorls
+  let spine = 0;
+  if (P.spines) {
+    const sv0 = Math.exp(-Math.pow(wrapPI(v) / P.spineW, 2));
+    const st = Math.pow(0.5 + 0.5 * Math.cos(theta * P.spines), P.spineSharp);
+    spine = P.spineAmp * sv0 * st * smooth(T - 3 * 2 * Math.PI, T - 0.8 * 2 * Math.PI, theta);
+  }
+  let bump = 1 + knob + cords + spine;
+
+  // Lip: the last bit of the tube flares out
+  const f = smooth(T - 0.9, T, theta);
+  bump *= 1 + P.lipFlare * f;
+  x += P.lipOut * A * f * out * (1 - down);
+
+  x *= bump; y *= bump;
+  y += spine * 0.12;   // spines curve up a little
+  const rho = g * (RC + x), z = g * (-H + y);
+  return [rho * Math.cos(theta), rho * Math.sin(theta), z, Math.min(0, cords * 6) + knob * 0.5];
+}
+
+function buildShell() {
+  const NU = P.NU, NV = 200, RIM = 10;
+  const g0 = Math.exp(-b * T);
+  const thetas = [], vs = [];
+  for (let i = 0; i < NU; i++) {
+    const s = i / (NU - 1);
+    // Spend vertices where the shell is big: mostly even in arc length, a little even in angle so the apex keeps its shape
+    const tg = T + Math.log(g0 + s * (1 - g0)) / b;
+    thetas.push(0.72 * tg + 0.28 * s * T);
+  }
+  // Around the tube: the canal stretches a narrow band of the profile a long way, so put extra vertices there
+  // (2.5 times as many at the bottom of the profile) to keep it smooth instead of faceted
+  for (let j = 0; j < NV; j++) { const w = (j / NV) * 2 * Math.PI; vs.push(w - P.vRemap * Math.sin(w + Math.PI / 2)); }
+
+  // The outer surface
+  const outer = new Float32Array(NU * NV * 3), onrm = new Float32Array(NU * NV * 3), cavA = new Float32Array(NU * NV);
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const k = i * NV + j, p = shellPoint(thetas[i], vs[j]);
+    outer[k * 3] = p[0]; outer[k * 3 + 1] = p[1]; outer[k * 3 + 2] = p[2]; cavA[k] = p[3];
+  }
+  gridNormals(outer, onrm, NU, NV);
+  // Point the normals outward: on the body whorl's outer edge, outward is away from the axis
+  { const k = ((NU - 40) * NV + Math.round(NV / 4)) * 3;
+    if (onrm[k] * outer[k] + onrm[k + 1] * outer[k + 1] < 0) for (let q = 0; q < onrm.length; q++) onrm[q] = -onrm[q]; }
+
+  // The wall has thickness: the inner surface sits just inside the outer one, thicker toward the lip
+  const thick = (i) => Math.exp(b * (thetas[i] - T)) * (P.thickBase + P.thickLip * smooth(T - 1.0, T, thetas[i]));
+  const inner = new Float32Array(NU * NV * 3), inrm = new Float32Array(NU * NV * 3);
+  for (let i = 0; i < NU; i++) { const th = thick(i);
+    for (let j = 0; j < NV; j++) { const k = (i * NV + j) * 3;
+      for (let c = 0; c < 3; c++) { inner[k + c] = outer[k + c] - onrm[k + c] * th; }
+    } }
+  gridNormals(inner, inrm, NU, NV);
+  // Inner normals face into the tube (the opposite of the outer ones)
+  { const k = ((NU - 40) * NV + Math.round(NV / 4)) * 3;
+    if (inrm[k] * onrm[k] + inrm[k + 1] * onrm[k + 1] + inrm[k + 2] * onrm[k + 2] > 0) for (let q = 0; q < inrm.length; q++) inrm[q] = -inrm[q]; }
+
+  // The lip: a rounded edge joining outer to inner at the opening, bulging forward the way the shell grows
+  const rim = new Float32Array((RIM + 1) * NV * 3), rnrm = new Float32Array((RIM + 1) * NV * 3);
+  { const iE = NU - 1, iP = NU - 3, th = thick(iE);
+    for (let j = 0; j < NV; j++) {
+      const kE = (iE * NV + j) * 3, kP = (iP * NV + j) * 3;
+      let t = [outer[kE] - outer[kP], outer[kE + 1] - outer[kP + 1], outer[kE + 2] - outer[kP + 2]];
+      const tl = Math.hypot(...t) || 1; t = t.map((x) => x / tl);
+      for (let r = 0; r <= RIM; r++) {
+        const sr = r / RIM, bulge = Math.sin(Math.PI * sr) * th * 0.55, k = (r * NV + j) * 3;
+        for (let c = 0; c < 3; c++) rim[k + c] = outer[kE + c] * (1 - sr) + inner[kE + c] * sr + t[c] * bulge;
+      }
+    }
+    gridNormals(rim, rnrm, RIM + 1, NV);
+    // Rim normals point forward, out of the opening
+    const k = ((RIM >> 1) * NV + Math.round(NV / 4)) * 3, kE = ((NU - 1) * NV + Math.round(NV / 4)) * 3, kP = ((NU - 3) * NV + Math.round(NV / 4)) * 3;
+    const fwd = [outer[kE] - outer[kP], outer[kE + 1] - outer[kP + 1], outer[kE + 2] - outer[kP + 2]];
+    if (rnrm[k] * fwd[0] + rnrm[k + 1] * fwd[1] + rnrm[k + 2] * fwd[2] < 0) for (let q = 0; q < rnrm.length; q++) rnrm[q] = -rnrm[q];
+  }
+
+  // Pack the three pieces. aux = (turns, angle round the tube, cavity, layer: 0 outside, 1 inside)
+  const nO = NU * NV, nR = (RIM + 1) * NV, total = nO * 2 + nR;
+  const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), aux = new Float32Array(total * 4);
+  pos.set(outer, 0); pos.set(inner, nO * 3); pos.set(rim, nO * 6);
+  nrm.set(onrm, 0); nrm.set(inrm, nO * 3); nrm.set(rnrm, nO * 6);
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const k = i * NV + j, u = thetas[i] / (2 * Math.PI);
+    aux.set([u, vs[j], cavA[k], 0], k * 4);
+    aux.set([u, vs[j], cavA[k] * 0.5, 1], (nO + k) * 4);
+  }
+  for (let r = 0; r <= RIM; r++) for (let j = 0; j < NV; j++) aux.set([TURNS, vs[j], 0, 0], (nO * 2 + r * NV + j) * 4);
+
+  // Triangles, each piece wound so the side its normals point to is the front
+  const idx = new Uint32Array(((NU - 1) * 2 + RIM) * NV * 6);
+  let q = 0;
+  function strip(base, rows, nArr) {
+    // Pick the winding from one quad: does a→b→c turn the same way as the stored normal?
+    const at = (r, j) => base + r * NV + (j % NV);
+    const m = rows >> 1, jj = Math.round(NV / 4);
+    const A = at(m, jj), Bv = at(m + 1, jj), C = at(m, jj + 1);
+    const e1 = [0, 1, 2].map((c) => pos[Bv * 3 + c] - pos[A * 3 + c]), e2 = [0, 1, 2].map((c) => pos[C * 3 + c] - pos[A * 3 + c]);
+    const cr = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const same = cr[0] * nrm[A * 3] + cr[1] * nrm[A * 3 + 1] + cr[2] * nrm[A * 3 + 2] > 0;
+    for (let r = 0; r < rows - 1; r++) for (let j = 0; j < NV; j++) {
+      const a = at(r, j), bb = at(r + 1, j), c = at(r, j + 1), d = at(r + 1, j + 1);
+      if (same) { idx[q++] = a; idx[q++] = bb; idx[q++] = c; idx[q++] = c; idx[q++] = bb; idx[q++] = d; }
+      else      { idx[q++] = a; idx[q++] = c; idx[q++] = bb; idx[q++] = c; idx[q++] = d; idx[q++] = bb; }
+    }
+  }
+  strip(0, NU); strip(nO, NU); strip(nO * 2, RIM + 1);
+
+  // The way the aperture faces: the direction the spiral is growing at its very end
+  const e = 0.002, p1 = centreAt(T), p0 = centreAt(T - e);
+  let ap = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+  const al = Math.hypot(...ap); ap = ap.map((c) => c / al);
+
+  // Fit: centre it and scale its longest side to a fixed size
+  let mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let k = 0; k < pos.length; k += 3) for (let c = 0; c < 3; c++) { mn[c] = Math.min(mn[c], pos[k + c]); mx[c] = Math.max(mx[c], pos[k + c]); }
+  const ctr = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
+  const sc = 2.5 * (P.size || 1) / Math.max(mx[2] - mn[2], mx[0] - mn[0], mx[1] - mn[1]);
+  for (let k = 0; k < pos.length; k += 3) for (let c = 0; c < 3; c++) pos[k + c] = (pos[k + c] - ctr[c]) * sc;
+  return { pos, nrm, aux, idx, count: idx.length, ap, turns: TURNS };
+}
+// Normals for a grid of rows × NV points (the NV direction wraps round the tube), from neighbouring points
+function gridNormals(pos, out, rows, NV) {
+  const P = (i, j, c) => pos[(i * NV + ((j + NV) % NV)) * 3 + c];
+  for (let i = 0; i < rows; i++) for (let j = 0; j < NV; j++) {
+    const i0 = Math.max(0, i - 1), i1 = Math.min(rows - 1, i + 1);
+    const du = [0, 1, 2].map((c) => P(i1, j, c) - P(i0, j, c));
+    const dv = [0, 1, 2].map((c) => P(i, j + 1, c) - P(i, j - 1, c));
+    const n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
+    const l = Math.hypot(n[0], n[1], n[2]) || 1, k = (i * NV + j) * 3;
+    out[k] = n[0] / l; out[k + 1] = n[1] / l; out[k + 2] = n[2] / l;
+  }
+}
+function centreAt(theta) {
+  const g = Math.exp(b * (theta - T));
+  return [g * RC * Math.cos(theta), g * RC * Math.sin(theta), -H * g];
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+const VS = `
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec4 aAux;
+uniform mat4 uProj; uniform mat3 uRot; uniform vec3 uOff;
+uniform float uScale;
+varying vec3 vN; varying vec3 vP; varying vec4 vAux; varying vec3 vObj;
+void main(){
+  vec3 p = uRot * aPos * uScale + uOff;
+  vN = uRot * aNrm; vP = p; vAux = aAux; vObj = aPos;
+  gl_Position = uProj * vec4(p, 1.0);
+}`;
+
+const FS = `
+precision highp float;
+varying vec3 vN; varying vec3 vP; varying vec4 vAux; varying vec3 vObj;
+uniform vec3 uCam; uniform float uTurns;
+uniform float uLightA;    // how far the studio lights have swung round the shell
+vec3 spinY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c * v.x + s * v.z, v.y, -s * v.x + c * v.z); }
+
+float h3(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float n3(vec3 x){
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ s += a * n3(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+
+/* A bright studio: pale blue-lilac sky, a white horizon, a soft grey floor, one big softbox up-left and a strip light right.
+   It's fixed to the camera, so its reflections slide across the shell as you turn it. */
+vec3 env(vec3 r){
+  float y = r.y;
+  vec3 sky = mix(vec3(0.95, 0.96, 1.0), vec3(0.58, 0.62, 0.80), smoothstep(0.05, 0.9, y));
+  vec3 floorC = mix(vec3(0.86, 0.89, 0.90), vec3(0.30, 0.40, 0.46), smoothstep(-0.02, -0.7, y));   // a cool blue-grey floor
+  vec3 c = y > 0.0 ? sky : floorC;
+  c += 0.35 * exp(-abs(y) * 14.0);
+  c += 1.6 * smoothstep(0.80, 0.93, dot(r, normalize(vec3(-0.55, 0.65, 0.55))));
+  float strip = smoothstep(0.93, 0.985, dot(normalize(r.xz + 1e-4), normalize(vec2(1.0, 0.35))));
+  c += 1.0 * strip * smoothstep(-0.35, 0.0, y) * smoothstep(0.75, 0.35, y);
+  c += 0.5 * smoothstep(0.9, 0.98, dot(r, normalize(vec3(0.2, -0.1, 1.0))));   // a small fill behind the camera
+  return c;
+}
+
+void main(){
+  vec3 N = normalize(vN);
+  // Which wall: outside of the shell (and the lip), or the inside of the tube seen through the opening
+  float inside = step(0.5, vAux.w);
+  if (!gl_FrontFacing) N = -N;
+  vec3 V = normalize(uCam - vP);
+
+  /* Nacre: layers that follow the spiral, so streaks run along the whorl, wavy and fibrous across it */
+  float u = vAux.x, v = vAux.y;
+  vec3 q = vec3(u * 1.3, cos(v) * 2.4, sin(v) * 2.4);
+  float warp = fbm(q * 0.9 + 4.0);
+  float streak = fbm(vec3(q.x * 0.8, q.y * 3.2, q.z * 3.2) + warp * 1.6);
+  float fibre = n3(vec3(q.x * 1.5 + warp, q.y * 6.0, q.z * 6.0));
+  float tone = fbm(vObj * 1.3 + 11.0);
+
+  // The layers ripple the surface a little, which breaks up the highlights the way real nacre does
+  vec3 bumpN = vec3(n3(vObj * 4.5 + warp * 2.0), n3(vObj * 4.5 + 5.3 + warp * 2.0), n3(vObj * 4.5 + 9.1)) - 0.5;
+  N = normalize(N + bumpN * 0.06);
+
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  vec3 R = reflect(-V, N);
+
+  /* Thin-film interference: a layer of aragonite a few hundred nanometres thick, thicker and thinner along the streaks.
+     Each wavelength comes back in or out of phase depending on the thickness and the angle you look at it. */
+  float d = 220.0 + 230.0 * streak + 20.0 * fibre;
+  float sinT2 = (1.0 - ndv * ndv) / (1.53 * 1.53);
+  float cosT = sqrt(1.0 - sinT2);
+  vec3 phase = 6.2831853 * 2.0 * 1.53 * d * cosT / vec3(650.0, 540.0, 450.0);
+  vec3 film = 0.5 + 0.5 * cos(phase);
+  float sat = mix(0.3, 0.5, inside) + 0.6 * smoothstep(0.4, 0.7, streak);
+  vec3 iri = mix(vec3(1.0), film * 1.25, sat);
+
+  // Pearl body colour: cool silver-lilac, warmer and pinker in places
+  vec3 base = mix(vec3(0.87, 0.87, 0.91), vec3(0.94, 0.89, 0.89), smoothstep(0.4, 0.7, tone));
+  base = mix(base, vec3(0.97, 0.80, 0.82), inside * 0.7);   // conch pink inside
+  base *= 0.96 + 0.06 * fibre;
+
+  vec3 L = spinY(normalize(vec3(-0.55, 0.75, 0.6)), uLightA);
+  vec3 L2 = spinY(normalize(vec3(0.85, 0.15, 0.4)), uLightA);
+  float wrap = clamp((dot(N, L) + 0.45) / 1.45, 0.0, 1.0);
+  float hemi = 0.5 + 0.5 * N.y;
+  float cav = clamp(1.0 + vAux.z * 1.6, 0.55, 1.15);
+  vec3 diff = base * (0.38 + 0.25 * hemi + 0.42 * wrap) * cav;
+
+  float F = 0.06 + 0.94 * pow(1.0 - ndv, 4.0);
+  float refl = mix(0.5, 1.0, F) * (0.75 + 0.5 * streak);
+  vec3 col = diff * (1.0 - 0.55 * refl) + env(spinY(R, -uLightA)) * iri * refl * 0.75;
+
+  vec3 Hh = normalize(L + V), H2 = normalize(L2 + V);
+  float ndh = max(dot(N, Hh), 0.0), ndh2 = max(dot(N, H2), 0.0);
+  vec3 spec = vec3(pow(ndh, 36.0) * 0.30 + pow(ndh, 420.0) * 1.5 + pow(ndh2, 110.0) * 0.45);
+  col += spec * mix(vec3(1.0), film * 1.3, 0.45) * cav;
+
+  // Inside the tube: deeper means darker, and the colour gets richer
+  if (inside > 0.5) {
+    float depth = smoothstep(uTurns - 0.9, uTurns, u);
+    col *= mix(0.35, 0.92, depth);
+  }
+
+  // Soft shoulder so the highlights glow instead of clipping
+  col = 1.0 - exp(-col * 1.9);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+const hint = document.getElementById('hint');
+if (!gl || !gl.getExtension('OES_element_index_uint')) {
+  hint.textContent = 'This needs WebGL, which this browser doesn’t have turned on.'; hint.hidden = false;
+  throw new Error('no webgl');
+}
+
+function compile(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+
+const U = {}; ['uProj', 'uRot', 'uOff', 'uCam', 'uTurns', 'uScale', 'uLightA'].forEach((n) => U[n] = gl.getUniformLocation(prog, n));
+const LOC = { aPos: gl.getAttribLocation(prog, 'aPos'), aNrm: gl.getAttribLocation(prog, 'aNrm'), aAux: gl.getAttribLocation(prog, 'aAux') };
+Object.values(LOC).forEach((l) => gl.enableVertexAttribArray(l));
+// Each shell is built the first time it's shown, then kept on the GPU
+const built = {};
+function getShell(name) {
+  if (built[name]) return built[name];
+  useShape(SHAPES[name]);
+  const m = buildShell();
+  const buf = (data, target = gl.ARRAY_BUFFER) => { const bf = gl.createBuffer(); gl.bindBuffer(target, bf); gl.bufferData(target, data, gl.STATIC_DRAW); return bf; };
+  // A sparse sample of the outline, for placing the shadow under it
+  const nv = m.pos.length / 3, step = Math.max(1, Math.floor(nv / 2500)), pts = [];
+  for (let i = 0; i < nv; i += step) pts.push(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2]);
+  built[name] = { name, ap: m.ap, turns: m.turns, count: m.count, pts: new Float32Array(pts),
+    pos: buf(m.pos), nrm: buf(m.nrm), aux: buf(m.aux), idx: buf(m.idx, gl.ELEMENT_ARRAY_BUFFER) };
+  return built[name];
+}
+function bindShell(m) {
+  const point = (loc, bf, size) => { gl.bindBuffer(gl.ARRAY_BUFFER, bf); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); };
+  point(LOC.aPos, m.pos, 3); point(LOC.aNrm, m.nrm, 3); point(LOC.aAux, m.aux, 4);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.idx);
+  gl.uniform1f(U.uTurns, m.turns);
+}
+const startName = SHAPES[new URLSearchParams(location.search).get('shell')] ? new URLSearchParams(location.search).get('shell') : 'conch';
+let shell = getShell(startName);
+bindShell(shell);
+gl.enable(gl.DEPTH_TEST);
+gl.clearColor(0, 0, 0, 0);
+
+/* Matrices (column-major, as WebGL wants them) */
+const mul3 = (a, b) => { const r = new Array(9);
+  for (let c = 0; c < 3; c++) for (let rr = 0; rr < 3; rr++) r[c * 3 + rr] = a[rr] * b[c * 3] + a[3 + rr] * b[c * 3 + 1] + a[6 + rr] * b[c * 3 + 2];
+  return r; };
+const rotX = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, c, s, 0, -s, c]; };
+const rotY = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 1, 0, s, 0, c]; };
+const rotZ = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, -s, c, 0, 0, 0, 1]; };
+const apply3 = (m, v) => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+// Shell space has the axis on z with the apex up; stand it up so the axis is the screen's y
+const STAND = rotX(-Math.PI / 2);
+
+/* ============================================================
+   TURNING IT
+   It turns freely in every direction, like a trackball: drag sideways to spin it left and right,
+   drag up and down to roll it over toward or away from you. Keep going and it flips all the way round.
+   ============================================================ */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The shell's orientation, as seen from the camera (STAND is applied after it)
+let orient = null, vX = 0, vY = 0;   // vX: spin speed about the screen's vertical axis, vY: about its horizontal axis
+let dragging = false, lastX = 0, lastY = 0, lastT = 0;
+const shellEl = document.getElementById('shell');
+
+function rotation() { return mul3(orient, STAND); }
+// Which way the opening points, from the camera: z = 1 is straight at you, x = 1 is to the right
+const apDir = (o = orient) => apply3(mul3(o, STAND), shell.ap);
+// Volume: silent once it's mostly turned away, full once it's mostly at you
+const volumeFor = (f) => smooth(-0.8, 0.78, f);
+// Turn by a screen-space amount: a about the vertical axis (drag right), b about the horizontal (drag down)
+function turn(a, b) { orient = mul3(rotX(b), mul3(rotY(a), orient)); }
+// Keep the matrix a clean rotation as small errors pile up
+function tidy() {
+  const c0 = orient.slice(0, 3), c1 = orient.slice(3, 6);
+  const n = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return v.map((x) => x / l); };
+  const x = n(c0), d = x[0] * c1[0] + x[1] * c1[1] + x[2] * c1[2];
+  const y = n([c1[0] - d * x[0], c1[1] - d * x[1], c1[2] - d * x[2]]);
+  const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+  orient = [...x, ...y, ...z];
+}
+// Turn the shell (the shortest way) so the opening points along target
+function aim(target) {
+  const a = apDir(), t = target;
+  let ax = [a[1] * t[2] - a[2] * t[1], a[2] * t[0] - a[0] * t[2], a[0] * t[1] - a[1] * t[0]];
+  const s = Math.hypot(...ax), c = a[0] * t[0] + a[1] * t[1] + a[2] * t[2];
+  if (s < 1e-6) { if (c > 0) return; ax = [0, 1, 0]; } else ax = ax.map((v) => v / s);
+  const ang = Math.atan2(s, c), C = Math.cos(ang), S = Math.sin(ang), V = 1 - C, [x, y, z] = ax;
+  const R = [C + x * x * V, y * x * V + z * S, z * x * V - y * S,
+             x * y * V - z * S, C + y * y * V, z * y * V + x * S,
+             x * z * V + y * S, y * z * V - x * S, C + z * z * V];
+  orient = mul3(R, orient);
+}
+
+// Each shell starts in its resting pose (see SHAPES), turned side-on, about a third of the way up
+function poseFor(m, target) {
+  const sp = SHAPES[m.name];
+  const pose = (yw) => mul3(rotZ(sp.tilt), mul3(rotX(sp.pitch), rotY(yw)));
+  const face = (o) => apply3(mul3(o, STAND), m.ap)[2];
+  let best = 0, err = 9;
+  for (let a = 0; a < 2 * Math.PI; a += 0.005) {
+    const f = face(pose(a)), f2 = face(pose(a + 0.01));
+    const e = Math.abs(volumeFor(f) - target) + (f2 < f ? 0 : 1);
+    if (e < err) { err = e; best = a; }
+  }
+  return pose(best);
+}
+function restPose() { orient = poseFor(shell, 0.35); vX = vY = 0; }
+restPose();
+
+shellEl.addEventListener('pointerdown', (e) => {
+  startAudio();
+  dragging = true; lastX = e.clientX; lastY = e.clientY; lastT = performance.now();
+  vX = vY = 0;
+  shellEl.setPointerCapture(e.pointerId);
+  shellEl.classList.add('is-dragging');
+});
+shellEl.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const now = performance.now(), dt = Math.max(1, now - lastT);
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  const k = 3.2 / Math.max(320, Math.min(innerWidth, 900));
+  turn(dx * k, dy * k);
+  vX = dx * k / dt * 16; vY = dy * k / dt * 16;
+  lastX = e.clientX; lastY = e.clientY; lastT = now;
+});
+const endDrag = () => { dragging = false; shellEl.classList.remove('is-dragging'); if (reduce) vX = vY = 0; };
+shellEl.addEventListener('pointerup', endDrag);
+shellEl.addEventListener('pointercancel', endDrag);
+
+// Keyboard: arrows turn it any way, Home turns the opening away (silent), End turns it at you (loudest)
+shellEl.addEventListener('keydown', (e) => {
+  let used = true;
+  if (e.key === 'ArrowLeft') turn(-0.15, 0);
+  else if (e.key === 'ArrowRight') turn(0.15, 0);
+  else if (e.key === 'ArrowUp') turn(0, -0.15);
+  else if (e.key === 'ArrowDown') turn(0, 0.15);
+  else if (e.key === 'Home') aim([0, 0, -1]);
+  else if (e.key === 'End') aim([0, 0, 1]);
+  else if (e.key === 'Enter' || e.key === ' ') { /* just starts the sound */ }
+  else used = false;
+  if (used) { e.preventDefault(); startAudio(); vX = vY = 0; }
+});
+
+/* ============================================================
+   SOUND
+   How loud depends on how much the opening faces you; which speaker depends on which way it points
+   (opening to the right: right speaker only; straight at you: both).
+   Each shell has its own sea, and switching shells crossfades between them:
+     conch   pebble beach waves: the recorded track (day-05/ocean-waves.m4a), streamed and looped
+     turban  a tide pool, made here: water lapping at the rocks, and little bubbles popping
+     star    the deep sea, made here: a low rumble that swells, and a whale calling now and then
+   ============================================================ */
+const sampleEl = Object.assign(new Audio('day-05/ocean-waves.m4a'), { loop: true, preload: 'auto' });   // loads now, ready for the tap
+let ac = null, master = null, panner = null;
+const shellGain = {};      // one per shell, so only the shown shell is heard
+const sounds = {};         // one-shot sounds (bubble, whale), set up in startAudio
+
+function startAudio() {
+  if (ac) { if (ac.state !== 'running') ac.resume(); if (sampleEl.paused) sampleEl.play().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ac = new AC();
+  master = ac.createGain(); master.gain.value = 0;
+  const comp = ac.createDynamicsCompressor();
+  // Then a stereo panner: the sound comes from the side the opening points to
+  if (ac.createStereoPanner) { panner = ac.createStereoPanner(); master.connect(panner); panner.connect(comp); }
+  else master.connect(comp);
+  comp.connect(ac.destination);
+  for (const k of Object.keys(SHAPES)) {
+    shellGain[k] = ac.createGain(); shellGain[k].gain.value = k === shell.name ? 1 : 0; shellGain[k].connect(master);
+  }
+
+  // Conch: the recording
+  ac.createMediaElementSource(sampleEl).connect(shellGain.conch);
+  sampleEl.play().catch(() => {});
+
+  // Shared pieces for the made sounds
+  const reverb = (secs, decay) => {
+    const ir = ac.createBuffer(2, ac.sampleRate * secs, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, decay); }
+    const cv = ac.createConvolver(); cv.buffer = ir; return cv;
+  };
+  const noise = (kind) => {
+    const nb = ac.createBuffer(2, ac.sampleRate * 6, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = nb.getChannelData(c); let last = 0;
+      for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1;
+        if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2; } else d[i] = w * 0.5; } }
+    const src = ac.createBufferSource(); src.buffer = nb; src.loop = true; src.start(); return src;
+  };
+  const lfo = (hz, depth, target) => { const o = ac.createOscillator(); o.frequency.value = hz; const g = ac.createGain(); g.gain.value = depth; o.connect(g); g.connect(target); o.start(); };
+
+  // Turban: a tide pool. Water lapping (band-passed noise in quick, uneven swells), a fizz of foam, and bubbles.
+  { const out = shellGain.turban, verb = reverb(1.2, 4), wet = ac.createGain(); wet.gain.value = 0.35; verb.connect(wet); wet.connect(out);
+    const lap = ac.createBiquadFilter(); lap.type = 'bandpass'; lap.frequency.value = 650; lap.Q.value = 0.6;
+    const lapG = ac.createGain(); lapG.gain.value = 0.5;
+    noise('brown').connect(lap); lap.connect(lapG); lapG.connect(out); lapG.connect(verb);
+    lfo(0.31, 0.22, lapG.gain); lfo(0.83, 0.14, lapG.gain); lfo(0.19, 260, lap.frequency);
+    const fizz = ac.createBiquadFilter(); fizz.type = 'highpass'; fizz.frequency.value = 3500;
+    const fizzG = ac.createGain(); fizzG.gain.value = 0.025;
+    noise('white').connect(fizz); fizz.connect(fizzG); fizzG.connect(out); lfo(0.31, 0.015, fizzG.gain);
+    const bubbles = ac.createGain(); bubbles.gain.value = 0.5; bubbles.connect(out); bubbles.connect(verb);
+    sounds.bubble = (t) => {
+      const o = ac.createOscillator(), e = ac.createGain(), f0 = 500 + Math.random() * 900, len = 0.05 + Math.random() * 0.05;
+      o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f0 * 2.3, t + len);
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.12 + Math.random() * 0.1, t + 0.005); e.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.04);
+      let node = e;
+      if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.random() * 1.2 - 0.6; e.connect(pn); node = pn; }
+      o.connect(e); node.connect(bubbles); o.start(t); o.stop(t + len + 0.06);
+    }; }
+
+  // Star: the deep sea. A dark rumble that slowly swells, and now and then a whale, far off.
+  { const out = shellGain.star, verb = reverb(5, 2.2), wet = ac.createGain(); wet.gain.value = 0.8; verb.connect(wet); wet.connect(out);
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 230; lp.Q.value = 0.9;
+    const rum = ac.createGain(); rum.gain.value = 1.1;
+    noise('brown').connect(lp); lp.connect(rum); rum.connect(out); rum.connect(verb);
+    lfo(0.05, 0.45, rum.gain); lfo(0.031, 70, lp.frequency);
+    const calls = ac.createGain(); calls.gain.value = 0.32; calls.connect(verb); const dry = ac.createGain(); dry.gain.value = 0.25; calls.connect(dry); dry.connect(out);
+    sounds.whale = (t) => {
+      const f = 150 + Math.random() * 90, len = 2.4 + Math.random() * 1.4;
+      const e = ac.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(1, t + len * 0.35); e.gain.linearRampToValueAtTime(0, t + len);
+      let node = e;
+      if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.random() * 1.4 - 0.7; e.connect(pn); node = pn; }
+      node.connect(calls);
+      [[1, 1], [1.5, 0.25], [2.01, 0.12]].forEach(([r, g]) => {
+        const o = ac.createOscillator(), og = ac.createGain(); og.gain.value = g;
+        o.frequency.setValueAtTime(f * r, t); o.frequency.linearRampToValueAtTime(f * r * 1.12, t + len * 0.3);
+        o.frequency.exponentialRampToValueAtTime(f * r * 0.68, t + len);
+        const vib = ac.createOscillator(), vg = ac.createGain(); vib.frequency.value = 4.5; vg.gain.value = 3 * r; vib.connect(vg); vg.connect(o.frequency);
+        o.connect(og); og.connect(e); o.start(t); vib.start(t); o.stop(t + len + 0.1); vib.stop(t + len + 0.1);
+      });
+    }; }
+
+  // Timing for the bubbles and whales: only for the shell being shown
+  let nextBubble = ac.currentTime + 0.3, nextWhale = ac.currentTime + 1.5;
+  setInterval(() => {
+    const now = ac.currentTime, ahead = now + 0.25;
+    if (shell.name === 'turban') { while (nextBubble < ahead) { sounds.bubble(Math.max(now, nextBubble)); nextBubble += -Math.log(1 - Math.random()) / 3.2; } }
+    else nextBubble = now + 0.2;
+    if (shell.name === 'star') { if (nextWhale < ahead) { sounds.whale(Math.max(now, nextWhale)); nextWhale += 6 + Math.random() * 6; } }
+    else nextWhale = now + 1.5;
+  }, 80);
+}
+// Crossfade to a shell's sea
+function soundTo(name) {
+  if (!ac) return;
+  for (const k of Object.keys(shellGain)) shellGain[k].gain.setTargetAtTime(k === name ? 1 : 0, ac.currentTime, 0.25);
+}
+
+/* ============================================================
+   IDLE MOTION
+   Two things at once, both only in how it's drawn (the volume still goes by the shell's real orientation):
+   it rides a slow swell, rising and falling and rolling a little side to side, while the studio lights
+   circle it, so the highlights and the pearl colours keep sweeping round.
+   ============================================================ */
+function idleMotion(t) {
+  const S = Math.sin;
+  return {
+    x: S(t * 0.4) * 0.04,
+    y: S(t * 0.8) * 0.045,
+    rot: mul3(rotZ(S(t * 0.8 + 0.9) * 0.07), rotX(S(t * 0.56) * 0.05)),
+    scale: 1,
+    light: t * 0.28,     // one full circle about every 22 seconds
+  };
+}
+
+/* ============================================================
+   SWITCHING SHELLS
+   A soft dissolve: the shown shell fades and blurs away, the next one fades in out of the blur as it
+   comes into focus, and the sound crossfades underneath.
+   ============================================================ */
+const shellBtns = [...document.querySelectorAll('#shells button')];
+let swap = null;   // { to, t0, done }
+const SWAP_MS = 760;
+const SWAP_OUT = 0.38;   // share of the time spent fading the old one out
+function markShell(name) {
+  shellBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shell === name)));
+  const u = new URL(location.href); u.searchParams.set('shell', name); history.replaceState(null, '', u);
+}
+function showShell(name) {
+  if (name === (swap ? swap.to : shell.name)) return;
+  getShell(name);                 // build it now, before the animation starts
+  markShell(name); soundTo(name);
+  if (reduce) { shell = built[name]; bindShell(shell); restPose(); return; }
+  const now = performance.now();
+  if (swap && !swap.done) { swap.to = name; return; }   // still fading out: just fade in the newer choice
+  // Fading in (or settled): fade out from wherever it is now, with no jump
+  const k = Math.sqrt(Math.max(0, 1 - shownFade));      // the fade-out point with the same visibility
+  swap = { to: name, t0: now - k * SWAP_OUT * SWAP_MS, done: false };
+}
+// How visible the shell is during a switch, 0 to 1
+function swapFade(t) {
+  if (!swap) return 1;
+  const p = Math.max(0, (t - swap.t0) / SWAP_MS);   // the frame's clock can be a hair behind the click's
+  if (p < SWAP_OUT) { const k = p / SWAP_OUT; return 1 - k * k; }          // ease in: lets go gently, then goes
+  if (!swap.done) { swap.done = true; shell = built[swap.to]; bindShell(shell); restPose(); }
+  if (p >= 1) { swap = null; return 1; }
+  const k = (p - SWAP_OUT) / (1 - SWAP_OUT);
+  return 1 - Math.pow(1 - k, 3);                                            // ease out: arrives quickly, settles slowly
+}
+let shownFade = 1;
+function applyFade(a) {
+  if (a === shownFade) return;
+  shownFade = a;
+  canvas.style.opacity = a.toFixed(3);
+  canvas.style.filter = a < 1 ? `blur(${((1 - a) * 8).toFixed(2)}px)` : '';
+}
+shellBtns.forEach((b) => b.addEventListener('click', () => { startAudio(); showShell(b.dataset.shell); }));
+
+/* Picker pictures: each shell drawn once into an offscreen framebuffer, read back, and used as the button's image.
+   One per idle moment just after load, so the page shows up straight away. */
+function drawThumbs() {
+  const N = 224, OUT = 120;   // drawn large, then cropped to the shell and scaled down to fill the button
+  const fb = gl.createFramebuffer(), tex = gl.createTexture(), depth = gl.createRenderbuffer();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, N, N);
+  const px = new Uint8Array(N * N * 4), c2 = document.createElement('canvas');
+  c2.width = c2.height = N;
+  const ctx = c2.getContext('2d'), img = ctx.createImageData(N, N);
+  const c3 = document.createElement('canvas'); c3.width = c3.height = OUT;
+  const ctx3 = c3.getContext('2d');
+  const fov = 28 * Math.PI / 180, dist = 2.9 / 2 / Math.tan(fov / 2);
+  const queue = shellBtns.slice();
+  const next = () => {
+    const btn = queue.shift(); if (!btn) return;
+    const m = getShell(btn.dataset.shell);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    gl.viewport(0, 0, N, N);
+    bindShell(m);
+    gl.uniformMatrix4fv(U.uProj, false, perspective(fov, 1, 0.1, 50));
+    gl.uniformMatrix3fv(U.uRot, false, new Float32Array(mul3(poseFor(m, 0.55), STAND)));
+    gl.uniform3f(U.uOff, 0, 0, -dist);
+    gl.uniform1f(U.uScale, 1 / (SHAPES[m.name].size || 1));   // fill the button whatever its size on the page
+    gl.uniform1f(U.uLightA, 0.4);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
+    gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    bindShell(shell);
+    // WebGL reads bottom row first, and the pixels are premultiplied: flip and un-premultiply
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const si = ((N - 1 - y) * N + x) * 4, di = (y * N + x) * 4, a = px[si + 3];
+      const k = a ? 255 / a : 0;
+      img.data[di] = Math.min(255, px[si] * k); img.data[di + 1] = Math.min(255, px[si + 1] * k);
+      img.data[di + 2] = Math.min(255, px[si + 2] * k); img.data[di + 3] = a;
+    }
+    ctx.putImageData(img, 0, 0);
+    // Crop to the shell, so every picture fills its button the same, then scale it into a square
+    let x0 = N, y0 = N, x1 = -1, y1 = -1;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (img.data[(y * N + x) * 4 + 3] > 8) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, k = OUT * 0.92 / Math.max(bw, bh);
+    ctx3.clearRect(0, 0, OUT, OUT);
+    ctx3.drawImage(c2, x0, y0, bw, bh, (OUT - bw * k) / 2, (OUT - bh * k) / 2, bw * k, bh * k);
+    btn.querySelector('img').src = c3.toDataURL();
+    idle(next);
+  };
+  next();
+}
+// Soon after load, but never more than a moment's wait (idle callbacks can be held back a long time)
+const idle = (fn) => window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 250 }) : setTimeout(fn, 30);
+setTimeout(() => idle(drawThumbs), 50);
+markShell(shell.name);
+/* ============================================================
+   LOOP
+   ============================================================ */
+const readout = document.getElementById('vol');
+let W_ = 0, H_ = 0, shownVol = -1, shownText = '';
+
+function resize() {
+  const dpr = Math.min(2, devicePixelRatio || 1);
+  const r = shellEl.getBoundingClientRect();
+  W_ = r.width; H_ = r.height;
+  canvas.width = Math.round(W_ * dpr); canvas.height = Math.round(H_ * dpr);
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+addEventListener('resize', resize);
+resize();
+
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+}
+
+// The shadow: on a fixed floor just below the space the shell can reach, so it never moves up or down.
+// Its shape is the shell's footprint seen from above: as wide as the shell spreads left to right, as deep as
+// it spreads toward and away from you (flattened, as a floor seen from the front). Darker and tighter when
+// the shell's lowest point comes near the floor, lighter and softer when it's held up high.
+const shadowEl = document.getElementById('shadow');
+const FLOOR = -1.28;   // world units below the shell's centre: just past the farthest any shell reaches (1.25), inside the stage
+function placeShadow(m, dist, fov, fade) {
+  const R = mul3(m.rot, rotation()), p = shell.pts, n = p.length / 3, s = m.scale;
+  let lo = 1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, sum = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = (R[0] * p[i] + R[3] * p[i + 1] + R[6] * p[i + 2]) * s;
+    const y = (R[1] * p[i] + R[4] * p[i + 1] + R[7] * p[i + 2]) * s;
+    const z = (R[2] * p[i] + R[5] * p[i + 1] + R[8] * p[i + 2]) * s;
+    if (y < lo) lo = y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; sum += x;
+  }
+  const ppu = H_ / 2 / Math.tan(fov / 2) / dist;          // pixels per world unit at the shell's depth
+  const near = Math.min(1, Math.max(0, 1 - (lo - FLOOR) / 1.3));   // 1: touching the floor
+  const lift = 1 - m.y * 3;                                // risen on the idle swell: a little smaller and lighter
+  const w = Math.max(0.3, (x1 - x0) * (0.62 + 0.25 * (1 - near))) * lift * ppu;
+  const h = Math.max(0.06, (z1 - z0) * 0.16 + 0.05) * lift * ppu;
+  const cx = W_ / 2 + ((sum / n) * 0.6 + (x0 + x1) / 2 * 0.4 + m.x) * ppu;   // under the bulk of it
+  const cy = H_ / 2 - (FLOOR + 0.02) * ppu;
+  shadowEl.style.transform = `translate(${(cx - w / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px) scale(${(w / 100).toFixed(3)}, ${(h / 100).toFixed(3)})`;
+  shadowEl.style.opacity = (fade * Math.min(1, lift) * (0.45 + 0.55 * near)).toFixed(3);
+}
+
+function frame(t) {
+  if (!dragging && !reduce) {
+    if (vX || vY) turn(vX, vY);
+    vX *= 0.94; vY *= 0.94;
+    if (Math.abs(vX) + Math.abs(vY) < 1e-5) vX = vY = 0;
+  }
+
+  // Camera: far enough back that the whole shell fits, on tall phones and short laptop screens alike
+  const aspect = W_ / Math.max(1, H_);
+  const fov = 28 * Math.PI / 180;
+  const fitH = 2.75, fitW = 2.7;   // fitW: its widest pose, plus a margin
+  const dist = Math.max(fitH / 2 / Math.tan(fov / 2), fitW / 2 / (Math.tan(fov / 2) * aspect));
+  const proj = perspective(fov, aspect, 0.1, 50);
+  // Idle motion: only how it's drawn. The volume still goes by the shell's real orientation.
+  const m = idleMotion(reduce ? 0 : t / 1000);
+  const fade = swapFade(t);
+  applyFade(fade);
+  m.scale *= 0.97 + 0.03 * fade;   // and a breath smaller while it's faded
+  gl.uniformMatrix4fv(U.uProj, false, proj);
+  gl.uniformMatrix3fv(U.uRot, false, new Float32Array(mul3(m.rot, rotation())));
+  gl.uniform3f(U.uOff, m.x, m.y + 0.02, -dist);
+  gl.uniform1f(U.uScale, m.scale);
+  gl.uniform1f(U.uLightA, m.light);
+  gl.uniform3f(U.uCam, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.drawElements(gl.TRIANGLES, shell.count, gl.UNSIGNED_INT, 0);
+  placeShadow(m, dist, fov, fade);
+
+  // Volume
+  tidy();
+  const dir = apDir();
+  const vol = volumeFor(dir[2]);
+  if (master) master.gain.setTargetAtTime(Math.pow(vol, 1.7), ac.currentTime, 0.05);
+  // Left/right: how far the opening points sideways. Pointing fully to one side is fully that speaker.
+  if (panner) panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, dir[0] * 1.3)), ac.currentTime, 0.05);
+  const pct = Math.round(vol * 100);
+  const side = pct === 0 ? '' : dir[0] > 0.35 ? ', from the right' : dir[0] < -0.35 ? ', from the left' : '';
+  if (pct !== shownVol) { shownVol = pct; readout.textContent = pct; shellEl.setAttribute('aria-valuenow', pct); }
+  if (pct + side !== shownText) { shownText = pct + side; shellEl.setAttribute('aria-valuetext', pct + '%' + side); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
