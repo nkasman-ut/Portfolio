@@ -124,11 +124,16 @@
     @media (max-width: 720px) {
       .top { padding: 24px 24px 0; }
       .readout { padding-bottom: 32px; }
-      .shells { left: 10px; gap: 8px; }
+      /* On narrow screens the picker becomes a row between the shell and its number,
+         so the shell gets the full width */
+      .shells {
+        position: relative; left: auto; top: auto; transform: none; order: 2;
+        flex-direction: row; justify-content: center; gap: 10px; padding: 4px 24px 14px;
+      }
+      .stage { order: 1; }
+      .readout { order: 3; }
       .shells button { width: 58px; height: 58px; padding: 7px; border-radius: 16px; }
       .shells button img { width: 44px; height: 44px; }
-      /* On narrow screens the shell and its number move over to clear the picker column */
-      .stage, .readout { margin-left: 64px; }
     }
   </style>
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
