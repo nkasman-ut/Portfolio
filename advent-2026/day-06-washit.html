@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Day 6 — Advent 2026</title>
+  <meta name="description" content="Washit: washi tape printed with little poops. Cover the swear word before the fuse runs out." />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cherry+Bomb+One&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* IDEA: Washit. Washi tape, but every roll is printed with little poops, each roll a different mood
+       (happy, in love, shocked, grumpy, sleepy, cheeky, cool, sad), each with its own poop shape. Drag across the page and a random roll
+       peels off along your drag; let go and it tears. Tap instead of dragging and a short piece lands where you tapped.
+       Keyboard: Enter puts a piece down (in the game, straight over the swear); Escape leaves the game.
+       LOOK: the poops are risograph prints (flat inks, the face layer printed slightly off-register, grain);
+       mixed sizes and angles, some mirrored, a few knocked over. The tape is kawaii pastel
+       with a print that changes strip to strip (dots, gingham, stripes, waves, grid, checks, confetti),
+       a little see-through so overlapping strips darken.
+       RARE: 1 in 7 strips is the golden roll: crowned gold-foil poops on midnight tape. Hover a golden strip and
+       the shine sits wherever the cursor is (nothing animates on its own); a pop of foil sparkles and a chime when it tears.
+       GAME: "cover the swear". Ten phrases, one at a time ("Holy shit!", "Bullshit!"...). You get 2 seconds to tape
+       over just that word (tape over the rest of the phrase and the round is lost); the tape goes solid so the word really disappears. Score, average time and a best score. */
+    :root {
+      --bg: #F4EFE6;
+      --ink: #2A2622;
+      --font-accent: "Cherry Bomb One", "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      height: 100dvh;
+    }
+    .top {
+      position: relative; z-index: 4;
+      padding: 32px 40px 0;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 14px; font-weight: 500;
+      pointer-events: none;
+    }
+    .top > * { pointer-events: auto; }
+    .top a { color: inherit; text-decoration: none; text-underline-offset: 3px; }
+    .top a:hover { text-decoration: underline; }
+    .top a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    /* Sound and clear, tucked in the bottom-right corner */
+    .tools {
+      position: fixed; z-index: 3;
+      right: 24px; bottom: calc(24px + env(safe-area-inset-bottom));
+      display: flex; gap: 4px; align-items: center;
+    }
+    .tools button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    .tools button {
+      width: 40px; height: 40px; border: 0; border-radius: 12px; padding: 0;
+      background: transparent; color: inherit; cursor: pointer; opacity: .7;
+      display: grid; place-items: center;
+      transition: opacity .2s, background-color .2s;
+    }
+    .tools button:hover { opacity: 1; background: color-mix(in oklab, var(--bg) 55%, white); }
+    .tools svg { width: 20px; height: 20px; }
+    .tools .sound .off { display: none; }
+    .tools .sound[aria-pressed="false"] .on { display: none; }
+    .tools .sound[aria-pressed="false"] .off { display: block; }
+
+    /* The page you tape on: faint dot grid, like a journal */
+    .stage {
+      position: relative; z-index: 1; flex: 1; min-height: 0;
+      margin-top: -52px;                       /* run under the nav so tape can go right to the top */
+      overflow: hidden;
+      cursor: crosshair; touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background-image: radial-gradient(circle, color-mix(in oklab, var(--ink) 16%, transparent) 1px, transparent 1.6px);
+      background-size: 24px 24px;
+      background-position: center;
+      outline: none;
+    }
+    .stage:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); }
+    .title {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      text-align: center; pointer-events: none; width: min(92%, 820px);
+    }
+    .title h1 {
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(88px, 17vw, 224px); line-height: .9; letter-spacing: -0.03em;
+      margin: 0;
+    }
+    .title p { margin: 36px 0 0; font-size: 24px; line-height: 1.35; opacity: .7; text-wrap: balance; }
+    .title p span { display: block; }
+
+    /* ---- The swear game ---- */
+    /* Every button is the same size: Play, Play again, Go back */
+    .play, .ghost {
+      pointer-events: auto; min-width: 240px; padding: 20px 40px; border: 0; border-radius: 999px;
+      font: 600 28px/1.2 var(--font-body); cursor: pointer; transition: transform .15s;
+    }
+    .play { color: var(--bg); background: var(--ink); }
+    .ghost { color: var(--ink); background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+    .title .play { margin-top: 48px; }
+    .play:hover, .ghost:hover { transform: translateY(-1px); }
+    .play:active, .ghost:active { transform: scale(.97); }
+    .play:focus-visible, .ghost:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    .stage.is-game .title { display: none; }
+    .stage.is-game ~ .tools #clear { display: none; }
+    /* In the game the tape is solid, so a covered word really disappears */
+    .stage.is-game .strip { mix-blend-mode: normal; }
+    .stage.is-game .strip__tape { opacity: 1; }
+
+    .hud {
+      position: absolute; z-index: 3; top: 72px; left: 50%; transform: translateX(-50%);
+      white-space: nowrap; font-size: 14px; font-weight: 500;
+    }
+
+    .phrase {
+      position: absolute; left: 0; top: 0;
+      transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+      width: max-content; max-width: min(86vw, 760px);
+      font-family: var(--font-accent); font-size: clamp(30px, 6.4vw, 68px); line-height: 1.1;
+      text-align: center; text-wrap: balance; pointer-events: none;
+      animation: phrase-in .18s ease-out;
+    }
+    .phrase__fuse {
+      display: block; width: min(60%, 260px); height: 5px; margin: 16px auto 0; border-radius: 3px;
+      background: var(--ink); transform-origin: left center;
+      animation: fuse 2s linear forwards;
+    }
+    .phrase.is-done .phrase__fuse { animation-play-state: paused; opacity: .2; }
+    .phrase.is-missed .bad { display: inline-block; animation: shake .4s; color: #8E1F2F; }
+    @keyframes phrase-in { from { opacity: 0; transform: translate(-50%, -46%) rotate(var(--rot, 0deg)); } }
+    @keyframes fuse { to { transform: scaleX(0); } }
+    @keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+    .stamp {
+      position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
+      transform: translate(-50%, -100%) rotate(-6deg);
+      padding: 6px 10px; border: 2px solid currentColor; border-radius: 6px;
+      background: color-mix(in oklab, var(--bg) 70%, white);
+      font: 700 13px/1 var(--font-body); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+      color: #8E1F2F; animation: stamp .22s cubic-bezier(.3, 1.6, .5, 1);
+    }
+    .stamp.is-miss { color: #2D4B8E; }
+    @keyframes stamp { from { transform: translate(-50%, -100%) rotate(-6deg) scale(1.6); opacity: 0; } }
+
+    .count {
+      position: absolute; z-index: 3; left: 50%; top: 45%; transform: translate(-50%, -50%);
+      font-family: var(--font-accent); font-size: clamp(96px, 16vw, 160px); line-height: 1; pointer-events: none;
+      animation: count .5s ease-out;
+    }
+    @keyframes count { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+
+    .results {
+      position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(92vw, 560px); text-align: center;
+      animation: phrase-in .25s ease-out;
+    }
+    .results h2 { margin: 0; font-family: var(--font-accent); font-weight: 400; font-size: 104px; line-height: 1; }
+    .results .rating { margin: 30px 0 44px; font-size: 36px; line-height: 1.15; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+    .results .pips { display: flex; justify-content: center; gap: 8px; margin-bottom: 20px; }
+    .results .pip { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 35%, transparent); }
+    .results .pip.ok { background: #8A5A3B; box-shadow: none; }
+    .results .meta { margin: 0; font-size: 13px; opacity: .7; }
+    .results .actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 44px; }
+
+    /* One strip of tape. The outer box is placed and turned; the inner box is clipped to the torn shape. */
+    .strip {
+      position: absolute; left: 0; top: 0;
+      transform-origin: 0 50%;
+      mix-blend-mode: multiply;
+      filter: drop-shadow(0 1px 1.2px rgba(80, 52, 24, .16));
+      pointer-events: none;
+    }
+    .strip__tape { width: 100%; height: 100%; overflow: hidden; opacity: .93; }
+    .strip__tape svg { display: block; }
+    .spark { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; }
+    .spark svg { display: block; width: 100%; height: 100%; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    /* Same paper texture as the other days, over the background only */
+    body::before {
+      content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+      mix-blend-mode: soft-light; opacity: .7;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tools button, .play, .ghost { transition: none; }
+      .phrase, .stamp, .count, .results, .phrase.is-missed .bad { animation: none; }
+      .phrase__fuse { animation: fuse 2s linear forwards; }   /* the fuse is information, keep it */
+    }
+    @media (max-width: 720px) {
+      .top { padding: 24px 24px 0; }
+      .stage { margin-top: -44px; }
+      .tools { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); gap: 2px; }
+      .title p { margin-top: 24px; font-size: 16px; }
+      .play, .ghost { min-width: 180px; padding: 15px 30px; font-size: 20px; }
+      .title .play { margin-top: 32px; }
+      .hud { top: 60px; }
+      .results h2 { font-size: 84px; }
+      .results .rating { margin: 24px 0 34px; font-size: 26px; }
+      .results .actions { margin-top: 36px; }
+    }
+  </style>
+  <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
+</head>
+<body>
+  <nav class="top">
+    <a href="/advent-2026">← Advent 2026</a>
+    <span>Day 6</span>
+  </nav>
+
+  <main class="stage" id="stage" tabindex="0" aria-label="Washit page. Press Enter to put down a piece of tape; in the game, Enter tapes over the swear word and Escape leaves.">
+    <div class="title">
+      <h1>Washit</h1>
+      <p><span>Cover the swear word.</span> <span>Drag across it to conceal.</span></p>
+      <button type="button" class="play" id="play">Play</button>
+    </div>
+  </main>
+
+  <div class="tools">
+    <button type="button" class="sound" id="sound" aria-pressed="true" aria-label="Sound" title="Sound">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="none"/>
+        <g class="on"><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></g>
+        <g class="off"><path d="M16 9.5l5 5M21 9.5l-5 5"/></g>
+      </svg>
+    </button>
+    <button type="button" id="clear" aria-label="Clear the page" title="Clear the page">
+      <!-- an eraser -->
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M8.5 19.5 3.8 14.8a1.6 1.6 0 0 1 0-2.3l8.7-8.7a1.6 1.6 0 0 1 2.3 0l5.4 5.4a1.6 1.6 0 0 1 0 2.3l-8.2 8z"/>
+        <path d="M8 9.8l6.2 6.2"/>
+        <path d="M8.5 19.5H20"/>
+      </svg>
+    </button>
+  </div>
+
+  <p class="sr-only" aria-live="polite" id="live"></p>
+
+  <!-- Shared filters and the tape sheen; the poops, extras and tape prints are added by the script -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs id="defs">
+      <filter id="paper" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9 0.06" numOctaves="3" seed="4" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 -1.4 0.95"/>
+      </filter>
+      <filter id="grain" x="0" y="0" width="100%" height="100%">
+        <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="9" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.2  0 0 0 0 0.15  0 0 0 0 0.12  0 0 0 -2.2 1.2"/>
+      </filter>
+      <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+        <stop offset=".35" stop-color="#fff" stop-opacity=".22"/>
+        <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".05"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <script>
+    // ---------- Inks (risograph) ----------
+    const INK = {
+      brown: '#8A5A3B', seam: '#6E4428', cream: '#FFFBF2',
+      blue: '#2D4B8E', tomato: '#F15A4A', teal: '#3E9E86', mustard: '#F6B93B',
+    };
+
+    // ---------- Poop bodies ----------
+    // Each roll has its own shape. `face` is where the face sits on that body: [centre x, centre y, scale],
+    // since faces are drawn once around (50, 72).
+    const body = (shapes, seams, shines) => `
+      <g fill="${INK.brown}">${shapes}</g>
+      <g fill="none" stroke="${INK.seam}" stroke-width="2.4" stroke-linecap="round">${seams}</g>
+      <g fill="none" stroke="${INK.cream}" stroke-width="3" stroke-linecap="round" opacity=".55">${shines}</g>`;
+    const BODIES = {
+      classic: {
+        face: [50, 72, 1],
+        svg: body(
+          `<rect x="8" y="58" width="84" height="32" rx="16"/><rect x="18" y="38" width="64" height="27" rx="13.5"/>
+           <rect x="30" y="21" width="40" height="23" rx="11.5"/><path d="M44 23 C44 13 52 7 63 6 C59 11 60 17 62 23 Z"/>`,
+          `<path d="M24 61.5 Q50 67 76 61.5"/><path d="M35 41.5 Q50 46 65 41.5"/>`,
+          `<path d="M16 72 Q17 65 23 62.5"/><path d="M25 50 Q26 44 31 42.5"/><path d="M37 31 Q38 27 41 26"/>`),
+      },
+      tall: {
+        face: [50, 73, .74],
+        svg: body(
+          `<rect x="17" y="66" width="66" height="26" rx="13"/><rect x="23" y="48" width="54" height="23" rx="11.5"/>
+           <rect x="30" y="32" width="40" height="20" rx="10"/><rect x="37" y="18" width="26" height="17" rx="8.5"/>
+           <path d="M46 19 C45 11 51 5 59 3 C56 8 57 13 58 19 Z"/>`,
+          `<path d="M28 68.5 Q50 73 72 68.5"/><path d="M33 50.5 Q50 55 67 50.5"/><path d="M40 34 Q50 37 60 34"/>`,
+          `<path d="M24 79 Q25 73 29 71"/><path d="M29 59 Q30 53 34 51"/><path d="M35 41 Q36 37 39 35"/>`),
+      },
+      squat: {
+        face: [50, 74, 1.05],
+        svg: body(
+          `<rect x="4" y="56" width="92" height="36" rx="18"/><rect x="20" y="36" width="60" height="26" rx="13"/>
+           <path d="M40 38 C40 28 48 22 58 22 C55 27 56 32 58 38 Z"/>`,
+          `<path d="M20 59.5 Q50 66 80 59.5"/>`,
+          `<path d="M12 74 Q13 66 19 62.5"/><path d="M27 48 Q28 42 33 40"/>`),
+      },
+      blob: {
+        face: [50, 72, .95],
+        svg: body(
+          `<path d="M14 90 C4 90 2 74 12 68 C6 54 20 42 34 46 C34 32 50 24 60 32 C72 28 84 40 80 52 C94 56 98 78 88 90 Z"/>
+           <path d="M50 31 C48 21 54 13 64 11 C60 17 61 23 62 31 Z"/>`,
+          `<path d="M18 67 Q28 61 38 65"/><path d="M44 46 Q55 42 66 47"/><path d="M68 62 Q76 58 84 61"/>`,
+          `<path d="M13 80 Q14 73 19 70"/><path d="M32 56 Q34 51 38 49.5"/>`),
+      },
+      leaning: {
+        face: [47, 74, .98],
+        svg: body(
+          `<rect x="6" y="60" width="82" height="30" rx="15"/><rect x="22" y="41" width="62" height="25" rx="12.5"/>
+           <rect x="40" y="25" width="38" height="21" rx="10.5"/><path d="M58 27 C56 16 47 10 37 10 C43 15 44 21 46 27 Z"/>`,
+          `<path d="M26 63.5 Q52 69 80 63"/><path d="M44 44.5 Q60 49 76 44"/>`,
+          `<path d="M14 74 Q15 67 21 64.5"/><path d="M29 52 Q30 46 35 44.5"/><path d="M47 34 Q48 30 51 29"/>`),
+      },
+      drop: {
+        face: [50, 72, .95],
+        svg: body(
+          `<path d="M52 6 C55 18 70 30 80 45 C93 63 89 92 50 92 C11 92 7 63 20 45 C30 30 47 20 52 6 Z"/>
+           <path d="M52 8 C58 4 64 5 67 9 C62 9 58 11 55 15 Z"/>`,
+          `<path d="M22 58 Q50 66 78 58"/><path d="M33 38 Q50 43 66 38"/>`,
+          `<path d="M17 72 Q18 64 23 60"/><path d="M33 46 Q35 41 39 39.5"/>`),
+      },
+      stack: {
+        face: [50, 74, .85],
+        svg: body(
+          `<ellipse cx="50" cy="74" rx="36" ry="19"/><ellipse cx="50" cy="48" rx="25" ry="15"/>
+           <circle cx="50" cy="27" r="11.5"/><path d="M48 17 C47 10 52 5 59 4 C56 8 56 12 57 17 Z"/>`,
+          `<path d="M30 59 Q50 65 70 59"/><path d="M38 36 Q50 40 62 36"/>`,
+          `<path d="M19 76 Q20 68 26 64"/><path d="M30 50 Q31 44 36 42"/><path d="M42 26 Q43 22 46 21"/>`),
+      },
+      pancake: {
+        face: [50, 80, .82],
+        svg: body(
+          `<rect x="2" y="66" width="96" height="26" rx="13"/><rect x="18" y="52" width="64" height="20" rx="10"/>
+           <rect x="34" y="40" width="32" height="16" rx="8"/><path d="M45 42 C45 35 50 31 57 30 C54 34 54 38 55 42 Z"/>`,
+          `<path d="M22 68.5 Q50 73 78 68.5"/><path d="M36 54 Q50 57.5 64 54"/>`,
+          `<path d="M9 82 Q10 75 15 71"/><path d="M24 62 Q25 57 29 55.5"/><path d="M39 48 Q40 45 42 44"/>`),
+      },
+    };
+
+    // ---------- Tape backgrounds (each strip picks one, in its roll's colour) ----------
+    const BACKGROUNDS = {
+      dots:     { w: 14, h: 14, svg: c => `<circle cx="3" cy="3" r="1.6" fill="${c}"/><circle cx="10" cy="10" r="1.6" fill="${c}"/>` },
+      gingham:  { w: 18, h: 18, svg: c => `<rect width="9" height="18" fill="${c}" opacity=".42"/><rect width="18" height="9" fill="${c}" opacity=".42"/>` },
+      stripes:  { w: 12, h: 12, rotate: 40, svg: c => `<rect width="5" height="12" fill="${c}" opacity=".6"/>` },
+      waves:    { w: 28, h: 14, svg: c => `<path d="M0 7 Q7 1 14 7 T28 7" fill="none" stroke="${c}" stroke-width="2.2"/>` },
+      grid:     { w: 16, h: 16, svg: c => `<path d="M15.5 0 V16 M0 15.5 H16" fill="none" stroke="${c}" stroke-width="1.3"/>` },
+      checks:   { w: 24, h: 24, svg: c => `<rect width="12" height="12" fill="${c}" opacity=".5"/><rect x="12" y="12" width="12" height="12" fill="${c}" opacity=".5"/>` },
+      confetti: { w: 44, h: 44, svg: c => `
+        <rect x="4" y="6" width="8" height="3" rx="1.5" fill="${c}" transform="rotate(30 8 7.5)"/>
+        <circle cx="30" cy="10" r="2.2" fill="${c}"/><circle cx="18" cy="21" r="1.4" fill="${c}"/>
+        <rect x="24" y="30" width="8" height="3" rx="1.5" fill="${c}" transform="rotate(-40 28 31.5)"/>
+        <path d="M38 21 l3.2 5.4 h-6.4 z" fill="${c}"/><circle cx="10" cy="35" r="1.9" fill="#fff" opacity=".9"/>` },
+    };
+    const BG_IDS = Object.keys(BACKGROUNDS);
+
+    const heart = (cx, cy, s, fill) =>
+      `<path fill="${fill}" d="M${cx} ${cy + s * .9} C${cx - s * 1.5} ${cy}, ${cx - s * .9} ${cy - s}, ${cx} ${cy - s * .25} C${cx + s * .9} ${cy - s}, ${cx + s * 1.5} ${cy}, ${cx} ${cy + s * .9} Z"/>`;
+    const cheeks = `<ellipse cx="23" cy="78" rx="5" ry="3" fill="${INK.tomato}" opacity=".85"/><ellipse cx="77" cy="78" rx="5" ry="3" fill="${INK.tomato}" opacity=".85"/>`;
+
+    // Faces are the second ink layer: printed a hair off-register from the body, like a real riso print.
+    const FACES = {
+      happy: `
+        <g fill="none" stroke="${INK.blue}" stroke-width="3.2" stroke-linecap="round"><path d="M31 72 Q36 65 41 72"/><path d="M59 72 Q64 65 69 72"/></g>
+        <path d="M42 77 Q50 89 58 77 Z" fill="${INK.blue}"/>
+        <ellipse cx="50" cy="82.6" rx="3.6" ry="2.3" fill="${INK.tomato}"/>
+        ${cheeks}`,
+      love: `
+        ${heart(36, 71, 6.2, INK.tomato)}${heart(64, 71, 6.2, INK.tomato)}
+        <path d="M43 80 Q50 87 57 80" fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"/>
+        ${cheeks}`,
+      shocked: `
+        <circle cx="36" cy="71" r="7" fill="${INK.cream}"/><circle cx="64" cy="71" r="7" fill="${INK.cream}"/>
+        <circle cx="36" cy="72" r="3" fill="${INK.blue}"/><circle cx="64" cy="72" r="3" fill="${INK.blue}"/>
+        <g fill="none" stroke="${INK.blue}" stroke-width="2.6" stroke-linecap="round"><path d="M29 60 Q35 56 41 59"/><path d="M59 59 Q65 56 71 60"/></g>
+        <ellipse cx="50" cy="83" rx="4.4" ry="5.2" fill="${INK.blue}"/>
+        <path d="M88 40 C84.5 46 84 49.5 88 51.5 C92 49.5 91.5 46 88 40 Z" fill="${INK.teal}"/>`,
+      grumpy: `
+        <g fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"><path d="M29 63 L42 67.5"/><path d="M71 63 L58 67.5"/></g>
+        <circle cx="37" cy="72" r="3.2" fill="${INK.blue}"/><circle cx="63" cy="72" r="3.2" fill="${INK.blue}"/>
+        <path d="M42 84 Q50 77 58 84" fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"/>
+        <g stroke="${INK.tomato}" stroke-width="2.6" fill="none" stroke-linecap="round" transform="translate(81 25)">
+          <path d="M-7 -2 Q-2 -2 -2 -7"/><path d="M2 -7 Q2 -2 7 -2"/><path d="M7 2 Q2 2 2 7"/><path d="M-2 7 Q-2 2 -7 2"/>
+        </g>`,
+      sleepy: `
+        <g fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"><path d="M30 70 Q36 75 42 70"/><path d="M58 70 Q64 75 70 70"/></g>
+        <ellipse cx="47" cy="82" rx="2.8" ry="3.2" fill="${INK.blue}"/>
+        <circle cx="58" cy="80" r="5.2" fill="${INK.cream}" stroke="${INK.teal}" stroke-width="1.6"/>
+        ${cheeks}`,
+      cheeky: `
+        <path d="M30 71 Q36 65 42 71" fill="none" stroke="${INK.blue}" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="64" cy="70" r="3.4" fill="${INK.blue}"/>
+        <path d="M46 81 Q46 92 51 92 Q56 92 56 81 Z" fill="${INK.tomato}"/>
+        <path d="M41 79 Q50 86 59 79" fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"/>
+        ${cheeks}`,
+      cool: `
+        <g fill="${INK.blue}"><rect x="26" y="63" width="20" height="12" rx="4.5"/><rect x="54" y="63" width="20" height="12" rx="4.5"/></g>
+        <path d="M45 67 L55 67" stroke="${INK.blue}" stroke-width="2.6" stroke-linecap="round"/>
+        <g stroke="${INK.cream}" stroke-width="1.8" stroke-linecap="round" opacity=".9"><path d="M30 66.5 L35 66.5"/><path d="M58 66.5 L63 66.5"/></g>
+        <path d="M42 82 Q52 86 59 78" fill="none" stroke="${INK.blue}" stroke-width="3" stroke-linecap="round"/>`,
+      sad: `
+        <g fill="none" stroke="${INK.blue}" stroke-width="2.6" stroke-linecap="round"><path d="M29 64 L41 60"/><path d="M71 64 L59 60"/></g>
+        <circle cx="36" cy="70" r="3.2" fill="${INK.blue}"/><circle cx="64" cy="70" r="3.2" fill="${INK.blue}"/>
+        <path d="M36 74 C33.8 78 33.4 81 36 82.4 C38.6 81 38.2 78 36 74 Z" fill="${INK.teal}"/>
+        <path d="M64 74 C61.8 78 61.4 81 64 82.4 C66.6 81 66.2 78 64 74 Z" fill="${INK.teal}"/>
+        <path d="M42 85 Q46 81 50 85 Q54 89 58 85" fill="none" stroke="${INK.blue}" stroke-width="2.8" stroke-linecap="round"/>`,
+    };
+
+    // Little extras printed between the poops
+    const EXTRAS = {
+      stink: { vb: '0 0 26 30', svg: `<g fill="none" stroke="${INK.teal}" stroke-width="2.4" stroke-linecap="round"><path d="M5 28 q4 -5 0 -10 q-4 -5 0 -9"/><path d="M13 26 q4 -5 0 -10 q-4 -5 0 -10"/><path d="M21 28 q4 -5 0 -10 q-4 -5 0 -9"/></g>` },
+      sparkle: { vb: '0 0 20 20', svg: `<path fill="${INK.mustard}" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z"/>` },
+      heart: { vb: '0 0 20 20', svg: heart(10, 10.5, 7, INK.tomato) },
+      bang: { vb: '0 0 10 24', svg: `<rect x="2.5" y="0" width="5" height="15" rx="2.5" fill="${INK.tomato}"/><circle cx="5" cy="20.5" r="2.8" fill="${INK.tomato}"/>` },
+      fly: { vb: '0 0 20 20', svg: `<ellipse cx="6.5" cy="7" rx="4.2" ry="3" fill="${INK.teal}" opacity=".75" transform="rotate(-25 6.5 7)"/><ellipse cx="13.5" cy="7" rx="4.2" ry="3" fill="${INK.teal}" opacity=".75" transform="rotate(25 13.5 7)"/><ellipse cx="10" cy="12.5" rx="3.6" ry="4.6" fill="${INK.blue}"/>` },
+      zzz: { vb: '0 0 24 22', svg: `<g fill="none" stroke="${INK.blue}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11 H9 L2 20 H9"/><path d="M13 3 H19 L13 10 H19"/></g>` },
+      moon: { vb: '0 0 20 20', svg: `<path fill="${INK.mustard}" d="M12 1.5 A8.5 8.5 0 1 0 18.5 14 A6.8 6.8 0 1 1 12 1.5 Z"/>` },
+      flower: { vb: '0 0 20 20', svg: `<g fill="${INK.tomato}"><circle cx="10" cy="4.6" r="3.6"/><circle cx="15.1" cy="8.3" r="3.6"/><circle cx="13.2" cy="14.4" r="3.6"/><circle cx="6.8" cy="14.4" r="3.6"/><circle cx="4.9" cy="8.3" r="3.6"/></g><circle cx="10" cy="10" r="2.8" fill="${INK.mustard}"/>` },
+      note: { vb: '0 0 18 22', svg: `<g fill="${INK.blue}"><ellipse cx="5" cy="17.5" rx="4.4" ry="3.3" transform="rotate(-20 5 17.5)"/><rect x="7.8" y="2" width="2.2" height="15.5" rx="1"/><path d="M9 2 Q17 3.5 15.5 10 Q14 6.5 9 6.5 Z"/></g>` },
+      raindrop: { vb: '0 0 12 18', svg: `<path fill="${INK.teal}" d="M6 1 C3 7 1.5 10 1.5 12.5 A4.5 4.5 0 0 0 10.5 12.5 C10.5 10 9 7 6 1 Z"/>` },
+      cloud: { vb: '0 0 28 16', svg: `<path fill="${INK.blue}" opacity=".35" d="M7 15 A6 6 0 0 1 6 3.5 A8 8 0 0 1 20.5 4 A5.5 5.5 0 0 1 22 15 Z"/>` },
+    };
+
+    const ROLLS = [
+      { id: 'happy',   label: 'Happy',   body: 'classic', tape: '#FFF3C4', dots: '#F5DA86', extras: ['sparkle', 'stink', 'sparkle'] },
+      { id: 'love',    label: 'In love', body: 'blob',    tape: '#FFE4EA', dots: '#F7BFCD', extras: ['heart', 'heart', 'sparkle'] },
+      { id: 'shocked', label: 'Shocked', body: 'tall',    tape: '#E0F3E8', dots: '#B5E0C7', extras: ['bang', 'stink'] },
+      { id: 'grumpy',  label: 'Grumpy',  body: 'squat',   tape: '#EAE4F6', dots: '#CFC3EC', extras: ['fly', 'stink', 'fly'] },
+      { id: 'sleepy',  label: 'Sleepy',  body: 'leaning', tape: '#E2EDFA', dots: '#B6CEEE', extras: ['zzz', 'moon', 'zzz'] },
+      { id: 'cheeky',  label: 'Cheeky',  body: 'drop',    tape: '#FFE7D6', dots: '#F6BF9B', extras: ['flower', 'sparkle', 'flower'] },
+      { id: 'cool',    label: 'Cool',    body: 'stack',   tape: '#EFF5C9', dots: '#D2E188', extras: ['note', 'sparkle', 'note'] },
+      { id: 'sad',     label: 'Sad',     body: 'pancake', tape: '#F5EADB', dots: '#E0C9A8', extras: ['raindrop', 'cloud', 'raindrop'] },
+    ];
+
+    // ---------- The golden roll: gold foil stamped on midnight tape, comes out 1 in 7 ----------
+    const GOLDEN_ODDS = 1 / 7;
+    const FOIL_EDGE = '#7A5512';
+    const GOLDEN = {
+      id: 'golden', label: 'Golden', foil: true,
+      tape: '#2F3B63', dots: 'url(#foil-sm)',
+      extras: ['gsparkle', 'gstar', 'gsparkle'],
+      bgs: ['dots', 'confetti', 'stripes'],          // the prints that look good in foil
+    };
+    EXTRAS.gsparkle = { vb: '0 0 20 20', svg: `<path fill="url(#foil-sm)" d="M10 0 Q11.4 8.6 20 10 Q11.4 11.4 10 20 Q8.6 11.4 0 10 Q8.6 8.6 10 0 Z"/>` };
+    EXTRAS.gstar = { vb: '0 0 20 20', svg: `<path fill="url(#foil-sm)" stroke="${FOIL_EDGE}" stroke-width=".8" stroke-linejoin="round" d="M10 1 L12.6 7 L19 7.6 L14.2 11.8 L15.6 18.2 L10 14.9 L4.4 18.2 L5.8 11.8 L1 7.6 L7.4 7 Z"/>` };
+
+    // ---------- Put the shared drawings in <defs> ----------
+    const defs = document.getElementById('defs');
+    const foilStops = `
+      <stop offset="0" stop-color="#8C6418"/><stop offset=".2" stop-color="#D9A93A"/>
+      <stop offset=".34" stop-color="#FFF4C2"/><stop offset=".44" stop-color="#E6BC4E"/>
+      <stop offset=".64" stop-color="#A47520"/><stop offset=".82" stop-color="#F0CF72"/>
+      <stop offset="1" stop-color="#9A6E1C"/>`;
+    // Foil: a metallic gradient laid across each poop. Nothing moves by itself. Hovering a golden strip sets each
+    // poop's shine from how far it is from the cursor, so the bright band sits on the poop you're over and slides
+    // across it as you move, like tilting real foil under a light. Every poop has its own gradient.
+    const foilGradient = gid => `
+      <linearGradient id="${gid}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100" spreadMethod="reflect">${foilStops}</linearGradient>`;
+    const goldenSymbol = sid => `
+      <symbol id="${sid}" viewBox="0 0 100 100" overflow="visible">
+        <g fill="inherit">
+          <rect x="8" y="58" width="84" height="32" rx="16"/><rect x="18" y="38" width="64" height="27" rx="13.5"/>
+          <rect x="30" y="21" width="40" height="23" rx="11.5"/>
+        </g>
+        <g fill="none" stroke="${FOIL_EDGE}" stroke-width="2.2" stroke-linecap="round" opacity=".7">
+          <path d="M24 61.5 Q50 67 76 61.5"/><path d="M35 41.5 Q50 46 65 41.5"/>
+        </g>
+        <g fill="none" stroke="#FFF8DA" stroke-width="3" stroke-linecap="round" opacity=".9">
+          <path d="M16 72 Q17 65 23 62.5"/><path d="M25 50 Q26 44 31 42.5"/><path d="M37 31 Q38 27 41 26"/>
+        </g>
+        <path d="M36 24 L35 9 L43 15.5 L50 5 L57 15.5 L65 9 L64 24 Z" fill="inherit" stroke="${FOIL_EDGE}" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle cx="50" cy="18" r="2.8" fill="${INK.tomato}"/>
+        <g fill="#FFF4C2" stroke="${FOIL_EDGE}" stroke-width=".8"><circle cx="35" cy="9" r="2"/><circle cx="50" cy="5" r="2"/><circle cx="65" cy="9" r="2"/></g>
+        <g transform="translate(2.2 1.4)" style="mix-blend-mode:multiply">${FACES.happy}</g>
+      </symbol>`;
+    let defsHTML = `
+      <linearGradient id="foil-sm" x1="0" y1="0" x2="1" y2="1">${foilStops}</linearGradient>`;
+    for (const k of GOLDEN.bgs) {
+      const bg = BACKGROUNDS[k];
+      defsHTML += `
+        <pattern id="bg-golden-${k}" width="${bg.w}" height="${bg.h}" patternUnits="userSpaceOnUse"${bg.rotate ? ` patternTransform="rotate(${bg.rotate})"` : ''}>
+          ${bg.svg(GOLDEN.dots)}
+        </pattern>`;
+    }
+    for (const r of ROLLS) {
+      // This roll's poop: its body shape, with its face fitted on
+      const [fx, fy, fs] = BODIES[r.body].face;
+      defsHTML += `
+        <symbol id="poop-${r.id}" viewBox="0 0 100 100" overflow="visible">
+          ${BODIES[r.body].svg}
+          <g transform="translate(${2.2 + fx - 50 * fs} ${1.4 + fy - 72 * fs}) scale(${fs})" style="mix-blend-mode:multiply">${FACES[r.id]}</g>
+        </symbol>`;
+      for (const k of BG_IDS) {
+        const bg = BACKGROUNDS[k];
+        defsHTML += `
+          <pattern id="bg-${r.id}-${k}" width="${bg.w}" height="${bg.h}" patternUnits="userSpaceOnUse"${bg.rotate ? ` patternTransform="rotate(${bg.rotate})"` : ''}>
+            ${bg.svg(r.dots)}
+          </pattern>`;
+      }
+    }
+    for (const [k, e] of Object.entries(EXTRAS)) {
+      defsHTML += `<symbol id="x-${k}" viewBox="${e.vb}" overflow="visible">${e.svg}</symbol>`;
+    }
+    defs.insertAdjacentHTML('beforeend', defsHTML);
+
+    // ---------- Which roll comes out: random every time, never the same one twice in a row (golden aside) ----------
+    const live = document.getElementById('live');
+    let lastRoll = null;
+    function nextRoll() {
+      if (Math.random() < GOLDEN_ODDS) return (lastRoll = GOLDEN);
+      const options = ROLLS.filter(r => r !== lastRoll);
+      lastRoll = options[Math.floor(Math.random() * options.length)];
+      return lastRoll;
+    }
+
+    // ---------- Tape ----------
+    const stage = document.getElementById('stage');
+    const MAX_STRIPS = 60;
+    let seedCounter = 1;
+
+    function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+    const tapeHeight = () => (innerWidth <= 720 ? 54 : 68);
+
+    // The printed pattern, drawn once at full possible length; the strip just shows more of it as it grows.
+    const pick = (list, r) => list[Math.floor(r() * list.length)];
+
+    function tapeSVG(roll, L, h, r, uid) {
+      const base = h * .72;
+      const gap = base * 1.3;
+      const bg = pick(roll.bgs || BG_IDS, r);
+      const poopId = roll.foil ? `poop-${uid}` : `poop-${roll.id}`;
+      let items = '', foils = '';
+      let i = 0;
+      for (let x = -r() * gap * .5 + 8; x < L; x += gap * (.9 + r() * .2), i++) {
+        // Each poop at its own size and angle; some mirrored, a few knocked over
+        const size = base * (.8 + r() * .3);
+        const c = size / 2;
+        const px = x + (base - size) / 2;
+        const py = (h - size) / 2 + (i % 2 ? 1 : -1) * h * .06 + (r() - .5) * 4;
+        const roll_ = r();
+        const rot = roll_ < .1 ? (r() < .5 ? -1 : 1) * (75 + r() * 25)   // lying on its side
+                  : roll_ < .14 ? 180 + (r() - .5) * 30                 // upside down
+                  : (r() - .5) * 50;                                    // a tilt
+        const flip = r() < .4 ? ` translate(${size.toFixed(1)} 0) scale(-1 1)` : '';
+        const foilFill = roll.foil ? ` fill="url(#foil-${uid}-${i})" data-cx="${(px + c).toFixed(1)}" data-g="foil-${uid}-${i}"` : '';
+        if (roll.foil) foils += foilGradient(`foil-${uid}-${i}`);
+        items += `<use href="#${poopId}"${foilFill} width="${size.toFixed(1)}" height="${size.toFixed(1)}" transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rot.toFixed(1)} ${c.toFixed(1)} ${c.toFixed(1)})${flip}"/>`;
+        if (r() < .85) {
+          const k = roll.extras[Math.floor(r() * roll.extras.length)];
+          const es = h * (k === 'stink' ? .3 : .22) * (.85 + r() * .3);
+          const ex = x + base + (gap - base) / 2 - es / 2 + (r() - .5) * 4;
+          const top = r() < .5;
+          const ey = top ? h * .08 + r() * h * .08 : h * .92 - es - r() * h * .08;
+          items += `<use href="#x-${k}" width="${es.toFixed(1)}" height="${es.toFixed(1)}" transform="translate(${ex.toFixed(1)} ${ey.toFixed(1)}) rotate(${((r() - .5) * 40).toFixed(1)} ${es / 2} ${es / 2})"/>`;
+        }
+      }
+      return `
+        <svg width="${L}" height="${h}" viewBox="0 0 ${L} ${h}" aria-hidden="true">
+          ${roll.foil ? `<defs>${foils}${goldenSymbol(`poop-${uid}`)}</defs>` : ''}
+          <rect width="${L}" height="${h}" fill="${roll.tape}"/>
+          <rect width="${L}" height="${h}" fill="url(#bg-${roll.id}-${bg})"/>
+          <g>${items}</g>
+          <rect width="${L}" height="${h}" filter="url(#paper)" opacity="${roll.foil ? .1 : .2}"/>
+          <rect width="${L}" height="${h}" filter="url(#grain)" opacity="${roll.foil ? .16 : .32}"/>
+          <rect width="${L}" height="${h}" fill="url(#sheen)"/>
+        </svg>`;
+    }
+
+    // A torn edge: points zig-zag a few px either side of x
+    function tornPoints(x, h, r, dir) {
+      const pts = [];
+      const steps = Math.round(h / 6);
+      for (let i = 0; i <= steps; i++) {
+        const y = (h / steps) * i;
+        const jag = (i % 2 ? 1 : 0) * (2 + r() * 3.5) + r() * 1.2;
+        pts.push(`${(x + jag * dir).toFixed(1)}px ${y.toFixed(1)}px`);
+      }
+      return pts;
+    }
+
+    function makeStrip(roll, x, y) {
+      const h = tapeHeight();
+      const uid = 's' + seedCounter;
+      const r = rng(seedCounter++ * 7919);
+      const L = Math.ceil(Math.hypot(stage.clientWidth, stage.clientHeight)) + 60;
+      const el = document.createElement('div');
+      el.className = 'strip';
+      el.setAttribute('aria-hidden', 'true');           // decoration; the live region names each roll
+      el.style.height = h + 'px';
+      el.innerHTML = `<div class="strip__tape">${tapeSVG(roll, L, h, r, uid)}</div>`;
+      const tape = el.firstElementChild;
+      const left = tornPoints(0, h, r, 1);
+      stage.appendChild(el);
+
+      // Golden strips: each poop's centre along the tape, and its gradient
+      const foils = roll.foil
+        ? [...el.querySelectorAll('use[data-cx]')].map(u => [+u.dataset.cx, el.querySelector('#' + u.dataset.g)])
+        : [];
+      const strip = {
+        el, roll, len: 0, angle: 0,
+        // Light the foil from a point along the tape: the poop under it gets the bright band across its middle,
+        // the ones either side catch it further along
+        shine(at) {
+          for (const [cx, g] of foils) {
+            const t = 16 + (at - cx) * .5;
+            g.setAttribute('gradientTransform', `translate(${t.toFixed(1)} ${t.toFixed(1)})`);
+          }
+        },
+        local(px, py) {
+          const dx = px - x, dy = py - y;
+          return dx * Math.cos(strip.angle) + dy * Math.sin(strip.angle);
+        },
+        // Is a point (in page coordinates) under this tape?
+        covers(px, py) {
+          const dx = px - x, dy = py - y;
+          const c = Math.cos(-strip.angle), sn = Math.sin(-strip.angle);
+          const lx = dx * c - dy * sn, ly = dx * sn + dy * c;
+          return lx >= 3 && lx <= strip.len - 3 && Math.abs(ly) <= h / 2 - 2;
+        },
+        set(len, angle) {
+          strip.len = Math.max(1, len); strip.angle = angle;
+          el.style.width = strip.len + 'px';
+          el.style.transform = `translate(${x}px, ${y - h / 2}px) rotate(${angle}rad)`;
+          tape.style.clipPath = `polygon(${left.join(',')}, ${strip.len}px ${h}px, ${strip.len}px 0px)`;
+        },
+        tear() {
+          const right = tornPoints(strip.len, h, r, -1).reverse();
+          tape.style.clipPath = `polygon(${left.join(',')}, ${right.join(',')})`;
+          if (roll.foil) {
+            celebrate(x + Math.cos(strip.angle) * strip.len, y + Math.sin(strip.angle) * strip.len);
+          }
+          checkCensor();
+        },
+      };
+      el._strip = strip;
+
+      const strips = stage.querySelectorAll('.strip');
+      if (strips.length > MAX_STRIPS) strips[0].remove();
+      return strip;
+    }
+
+    // ---------- Laying tape with a drag ----------
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let drag = null;
+
+    function point(e) {
+      const b = stage.getBoundingClientRect();
+      return { x: e.clientX - b.left, y: e.clientY - b.top, t: performance.now() };
+    }
+
+    stage.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || e.target.closest('button, .results') || (game && game.state === 'over')) return;
+      stage.setPointerCapture(e.pointerId);
+      drag = { start: point(e), last: point(e), strip: null };
+      audio.wake();
+    });
+
+    stage.addEventListener('pointermove', e => {
+      if (!drag) { if (e.pointerType !== 'touch') hoverFoil(point(e)); return; }
+      const p = point(e);
+      const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+      const d = Math.hypot(dx, dy);
+      if (!drag.strip && d > 8) {
+        drag.strip = makeStrip(nextRoll(), drag.start.x, drag.start.y);
+        audio.peelStart();
+      }
+      if (drag.strip) {
+        drag.strip.set(d, Math.atan2(dy, dx));
+        const dt = Math.max(1, p.t - drag.last.t);
+        audio.peel(Math.hypot(p.x - drag.last.x, p.y - drag.last.y) / dt);
+      }
+      drag.last = p;
+    });
+
+    // Over a golden strip, the shine is set by where the cursor is along it
+    function hoverFoil(p) {
+      const els = stage.querySelectorAll('.strip');
+      for (let i = els.length - 1; i >= 0; i--) {
+        const st = els[i]._strip;
+        if (!st || !st.covers(p.x, p.y)) continue;
+        if (st.roll.foil) {
+          st.shine(st.local(p.x, p.y));
+        }
+        return;                                                  // only the top strip under the cursor
+      }
+    }
+
+    function endDrag() {
+      if (!drag) return;
+      const { strip, start } = drag;
+      drag = null;
+      if (strip) {
+        if (strip.len < 36) strip.set(36, strip.angle);
+        strip.tear();
+        audio.peelStop();
+        audio.rip();
+        announce(strip.roll);
+      } else if (!game) {
+        dropAt(start.x, start.y);
+      }
+    }
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    // A tap (or Enter on the page) drops a short piece, unrolling quickly from its left end
+    function dropAt(cx, cy, len, angle) {
+      len = len || Math.min(240, stage.clientWidth * .6);
+      if (angle === undefined) angle = (Math.random() - .5) * .35;
+      const x = cx - Math.cos(angle) * len / 2, y = cy - Math.sin(angle) * len / 2;
+      const roll = nextRoll();
+      const strip = makeStrip(roll, x, y);
+      announce(roll);
+      if (reduceMotion) { strip.set(len, angle); strip.tear(); audio.rip(); return; }
+      const t0 = performance.now(), dur = 260;
+      audio.peelStart(); audio.peel(1.4);
+      (function step(now) {
+        const k = Math.min(1, (now - t0) / dur);
+        strip.set(len * (1 - Math.pow(1 - k, 3)), angle);
+        if (k < 1) requestAnimationFrame(step);
+        else { strip.tear(); audio.peelStop(); audio.rip(); }
+      })(t0);
+    }
+    function dropRandom() {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      dropAt(w * (.25 + Math.random() * .5), h * (.2 + Math.random() * .6));
+    }
+
+    // Keyboard: Enter or Space on the page tears off a piece somewhere
+    stage.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && game) { endGame(); return; }
+      if (e.target.closest('button')) return;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      audio.wake();
+      if (!game) { dropRandom(); return; }
+      // In the game, Enter tapes straight over the word
+      if (game.state === 'live') {
+        const b = wordBox();
+        dropAt(b.x + b.w / 2, b.y + b.h / 2, b.w + 16, 0);
+      }
+    });
+
+    function announce(roll) {
+      live.textContent = roll.foil ? 'Golden roll!' : `${roll.label} tape.`;
+    }
+
+    // Golden tape: a pop of foil sparkles off the torn end, and a little chime
+    function celebrate(px, py) {
+      audio.chime();
+      if (reduceMotion) return;
+      for (let i = 0; i < 12; i++) {
+        const el = document.createElement('div');
+        el.className = 'spark';
+        const size = 9 + Math.random() * 12;
+        el.style.width = el.style.height = size + 'px';
+        el.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><use href="#x-${i % 3 ? 'gsparkle' : 'gstar'}"/></svg>`;
+        stage.appendChild(el);
+        const a = Math.random() * Math.PI * 2;
+        const dist = 26 + Math.random() * 44;
+        const sx = px - size / 2, sy = py - size / 2;
+        const spin = (Math.random() - .5) * 240;
+        el.animate([
+          { transform: `translate(${sx}px, ${sy}px) scale(.2) rotate(0deg)`, opacity: 1 },
+          { transform: `translate(${sx + Math.cos(a) * dist * .7}px, ${sy + Math.sin(a) * dist * .7}px) scale(1) rotate(${spin * .7}deg)`, opacity: 1, offset: .55 },
+          { transform: `translate(${sx + Math.cos(a) * dist}px, ${sy + Math.sin(a) * dist + 8}px) scale(.6) rotate(${spin}deg)`, opacity: 0 },
+        ], { duration: 700 + Math.random() * 350, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
+      }
+    }
+
+    document.getElementById('clear').addEventListener('click', () => {
+      stage.querySelectorAll('.strip').forEach(s => s.remove());
+      live.textContent = 'Page cleared.';
+    });
+
+    // ---------- Sound: a soft peel while you pull, a rip when you let go (Web Audio, no files) ----------
+    const soundBtn = document.getElementById('sound');
+    const audio = (() => {
+      let ac = null, noise = null, peelNodes = null, on = true;
+      function wake() {
+        if (!on) return;
+        if (!ac) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          ac = new AC();
+          noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ac.state === 'suspended') ac.resume();
+      }
+      function peelStart() {
+        if (!on || !ac || peelNodes) return;
+        const src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
+        const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = .8;
+        const g = ac.createGain(); g.gain.value = 0;
+        src.connect(bp).connect(g).connect(ac.destination);
+        src.start();
+        peelNodes = { src, bp, g };
+      }
+      function peel(speed) {
+        if (!peelNodes) return;
+        const t = ac.currentTime;
+        peelNodes.g.gain.setTargetAtTime(Math.min(.09, speed * .05), t, .04);
+        peelNodes.bp.frequency.setTargetAtTime(1100 + Math.min(speed, 3) * 700, t, .05);
+      }
+      function peelStop() {
+        if (!peelNodes) return;
+        const { src, g } = peelNodes; peelNodes = null;
+        g.gain.setTargetAtTime(0, ac.currentTime, .03);
+        src.stop(ac.currentTime + .2);
+      }
+      function rip() {
+        if (!on || !ac) return;
+        const t = ac.currentTime;
+        const src = ac.createBufferSource(); src.buffer = noise;
+        const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1500;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.2, t + .006);
+        g.gain.exponentialRampToValueAtTime(.001, t + .16);
+        src.connect(hp).connect(g).connect(ac.destination);
+        src.start(t, Math.random() * .5); src.stop(t + .2);
+      }
+      // Three soft bell notes, rising
+      function chime() {
+        if (!on || !ac) return;
+        const t0 = ac.currentTime + .03;
+        [1318.5, 1661.2, 1975.5].forEach((f, i) => {
+          const t = t0 + i * .075;
+          const o = ac.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+          const g = ac.createGain();
+          g.gain.setValueAtTime(0, t);
+          g.gain.linearRampToValueAtTime(.07, t + .01);
+          g.gain.exponentialRampToValueAtTime(.001, t + .55);
+          o.connect(g).connect(ac.destination);
+          o.start(t); o.stop(t + .6);
+        });
+      }
+      // A little falling "bloop" for a miss
+      function bloop() {
+        if (!on || !ac) return;
+        const t = ac.currentTime + .02;
+        const o = ac.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(440, t);
+        o.frequency.exponentialRampToValueAtTime(170, t + .28);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.1, t + .015);
+        g.gain.exponentialRampToValueAtTime(.001, t + .34);
+        o.connect(g).connect(ac.destination);
+        o.start(t); o.stop(t + .36);
+      }
+      return {
+        wake, peelStart, peel, peelStop, rip, chime, bloop,
+        toggle() { on = !on; if (!on) peelStop(); else wake(); return on; },
+      };
+    })();
+    soundBtn.addEventListener('click', () => {
+      const on = audio.toggle();
+      soundBtn.setAttribute('aria-pressed', String(on));
+      live.textContent = on ? 'Sound on.' : 'Sound off.';
+    });
+
+    // ---------- The game: cover the swear before the fuse runs out ----------
+    // [before, the word to cover, after]
+    const PHRASES = [
+      ['Holy ', 'shit', '!'], ['', 'Shit', ' happens.'], ['No ', 'shit', ', Sherlock.'], ['Well, ', 'shit', '.'],
+      ['Oh ', 'shit', ", it's Monday."], ['Same ', 'shit', ', different day.'], ["You're the ", 'shit', '!'],
+      ['', 'Shit', ' just got real.'], ['Tough ', 'shit', '.'], ['Bull', 'shit', '!'], ['What a ', 'shit', 'show.'],
+      ['Scared ', 'shit', 'less.'], ['Holy ', 'shit', ', a unicorn!'], ['', 'Shit', ', I forgot.'], ['Not worth a ', 'shit', '.'],
+    ];
+    const ROUNDS = 10;
+    const FUSE_MS = 2000;
+    const NEEDED = .85;               // share of the word that has to be under tape
+    const SPARE_MAX = .2;             // share of the other words that may be under tape (overhang next to the swear is free)
+    const BEST_KEY = 'washit-best';
+    let game = null;
+
+    function later(fn, ms) { const id = setTimeout(fn, ms); game.timers.push(id); return id; }
+    function clearRound() {
+      stage.querySelectorAll('.strip, .spark, .phrase, .stamp, .count').forEach(e => e.remove());
+    }
+
+    function startGame() {
+      if (game) endGame();
+      drag = null;
+      audio.wake();
+      stage.querySelectorAll('.strip, .spark, .results').forEach(e => e.remove());
+      stage.classList.add('is-game');
+      const pool = PHRASES.slice();
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+      pool.length = ROUNDS;
+      game = { pool, round: -1, results: [], state: 'count', timers: [], fuse: 0, fuseAnim: null, t0: 0, word: null, phrase: null };
+      const hud = document.createElement('div');
+      hud.className = 'hud';
+      hud.innerHTML = `<span class="hud__round">Get ready</span>`;
+      stage.appendChild(hud);
+      game.hud = hud;
+      stage.focus({ preventScroll: true });
+      live.textContent = 'Cover the swear with tape before the fuse runs out. Ten rounds.';
+      [3, 2, 1].forEach((n, i) => later(() => {
+        stage.querySelectorAll('.count').forEach(e => e.remove());
+        const c = document.createElement('div');
+        c.className = 'count'; c.textContent = n; c.setAttribute('aria-hidden', 'true');
+        stage.appendChild(c);
+      }, i * 550));
+      later(nextRound, 3 * 550);
+    }
+
+    function nextRound() {
+      clearRound();
+      game.round++;
+      if (game.round >= ROUNDS) { finish(); return; }
+      game.hud.querySelector('.hud__round').textContent = `${game.round + 1} / ${ROUNDS}`;
+      const [pre, word, post] = game.pool[game.round];
+      const el = document.createElement('div');
+      el.className = 'phrase';
+      el.innerHTML = `<span class="clean">${pre}</span><span class="bad">${word}</span><span class="clean">${post}</span><span class="phrase__fuse"></span>`;
+      const W = stage.clientWidth, H = stage.clientHeight;
+      el.style.setProperty('--rot', ((Math.random() - .5) * 8).toFixed(1) + 'deg');
+      stage.appendChild(el);
+      // Somewhere new each round, kept clear of the edges, the counter and the corner buttons
+      const half = Math.min(el.offsetWidth / 2 + 16, W / 2);
+      const cx = Math.min(W - half, Math.max(half, W * (.5 + (Math.random() - .5) * .34)));
+      const cy = H * (.44 + (Math.random() - .5) * .3);
+      el.style.left = cx + 'px'; el.style.top = cy + 'px';
+      game.phrase = el; game.word = el.querySelector('.bad');
+      game.state = 'live';
+      game.t0 = performance.now();
+      live.textContent = `${pre}${word}${post}`;
+      // The fuse bar is the clock: the round ends when the bar runs out, not on a separate timer, so "Too slow"
+      // can't land while there's still fuse showing (if the page is slow to draw, the bar and the round wait together)
+      const anim = el.querySelector('.phrase__fuse').getAnimations?.()[0] || null;
+      game.fuseAnim = anim;
+      if (anim) {
+        const g = game;
+        anim.finished.then(() => { if (game === g && game.phrase === el) timeUp(); }, () => {});
+      } else {
+        game.fuse = later(timeUp, FUSE_MS);
+      }
+    }
+
+    function wordBox() {
+      const s = stage.getBoundingClientRect(), b = game.word.getBoundingClientRect();
+      return { x: b.left - s.left, y: b.top - s.top, w: b.width, h: b.height };
+    }
+
+    // How much of the word is under tape: sample a grid over the letters (not the line's empty top and bottom)
+    function coverage() {
+      const b = wordBox();
+      const strips = [...stage.querySelectorAll('.strip')].map(e => e._strip).filter(Boolean);
+      let hit = 0, n = 0;
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) {
+        const px = b.x + b.w * (.08 + .84 * i / 7);
+        const py = b.y + b.h * (.3 + .4 * j / 2);
+        n++;
+        if (strips.some(st => st.covers(px, py))) hit++;
+      }
+      return hit / n;
+    }
+
+    // How much of the rest of the phrase is under tape. Sampled about every 12px so short bits ("!") don't count
+    // for more than long ones, and skipping a margin either side of the swear so a little overhang is fine
+    function spareCoverage() {
+      const s = stage.getBoundingClientRect(), w = game.word.getBoundingClientRect();
+      const pad = w.height * .6;
+      const strips = [...stage.querySelectorAll('.strip')].map(e => e._strip).filter(Boolean);
+      let hit = 0, n = 0;
+      for (const span of game.phrase.querySelectorAll('.clean')) {
+        for (const r of span.getClientRects()) {
+          const cols = Math.max(1, Math.round(r.width / 12));
+          for (let i = 0; i < cols; i++) for (let j = 0; j < 3; j++) {
+            const px = r.left + r.width * (i + .5) / cols, py = r.top + r.height * (.3 + .2 * j);
+            if (py > w.top && py < w.bottom && px > w.left - pad && px < w.right + pad) continue;
+            n++;
+            if (strips.some(st => st.covers(px - s.left, py - s.top))) hit++;
+          }
+        }
+      }
+      return n ? hit / n : 0;
+    }
+
+    function checkCensor() {
+      if (!game || game.state !== 'live') return;
+      if (spareCoverage() > SPARE_MAX) { missRound('Too much tape!', 'Too much tape. Only the swear.'); return; }
+      if (coverage() < NEEDED) return;
+      clearTimeout(game.fuse);
+      game.state = 'done';
+      const a = game.fuseAnim, ran = a && a.currentTime !== null ? a.currentTime : performance.now() - game.t0;
+      const t = Math.min(FUSE_MS, ran) / 1000;
+      game.results.push({ ok: true, t });
+      game.phrase.classList.add('is-done');
+      stampRound(`Censored · ${t.toFixed(2)}s`, false);
+      audio.chime();
+      live.textContent = `Censored in ${t.toFixed(2)} seconds.`;
+      later(nextRound, 900);
+    }
+
+    function timeUp() {
+      if (!game || game.state !== 'live') return;
+      if (drag && drag.strip) endDrag();          // tape still being pulled counts, if it covers the word
+      if (game.state !== 'live') return;
+      missRound('Too slow!', 'Too slow.');
+    }
+
+    function missRound(stamp, said) {
+      clearTimeout(game.fuse);
+      game.state = 'done';
+      game.results.push({ ok: false });
+      game.phrase.classList.add('is-done', 'is-missed');
+      stampRound(stamp, true);
+      audio.bloop();
+      live.textContent = said;
+      later(nextRound, 1000);
+    }
+
+    function stampRound(text, miss) {
+      const b = game.phrase.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      const st = document.createElement('div');
+      st.className = 'stamp' + (miss ? ' is-miss' : '');
+      st.textContent = text;
+      st.style.left = (b.left - s.left + b.width / 2) + 'px';
+      st.style.top = Math.max(84, b.top - s.top - 6) + 'px';
+      stage.appendChild(st);
+    }
+
+    function rating(score) {
+      if (score === 10) return 'Squeaky clean.';
+      if (score >= 8) return 'Barely a whiff.';
+      if (score >= 5) return 'A bit of a potty mouth.';
+      if (score >= 2) return 'Total potty mouth.';
+      return 'Well, shit.';
+    }
+
+    function finish() {
+      game.state = 'over';
+      if (game.hud) { game.hud.remove(); game.hud = null; }   // the score says it all
+      const hits = game.results.filter(r => r.ok);
+      const score = hits.length;
+      const avg = score ? hits.reduce((a, r) => a + r.t, 0) / score : null;
+      let best = null;
+      try { best = JSON.parse(localStorage.getItem(BEST_KEY)); } catch (e) {}
+      const isBest = !best || score > best.score || (score === best.score && avg !== null && (best.avg === null || avg < best.avg));
+      if (isBest) { best = { score, avg }; try { localStorage.setItem(BEST_KEY, JSON.stringify(best)); } catch (e) {} }
+
+      const card = document.createElement('div');
+      card.className = 'results';
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', 'Your score');
+      card.innerHTML = `
+        <h2>${score}/${ROUNDS}</h2>
+        <p class="rating">${rating(score)}</p>
+        <div class="pips" aria-hidden="true">${game.results.map(r => `<span class="pip${r.ok ? ' ok' : ''}"></span>`).join('')}</div>
+        <p class="meta">${avg !== null ? `Average ${avg.toFixed(2)}s` : 'Nothing censored'}${isBest ? ' · New best' : ` · Best ${best.score}/${ROUNDS}${best.avg !== null ? ` in ${best.avg.toFixed(2)}s` : ''}`}</p>
+        <div class="actions">
+          <button type="button" class="play" data-act="again">Play again</button>
+          <button type="button" class="ghost" data-act="exit">Go back</button>
+        </div>`;
+      card.querySelector('[data-act="again"]').addEventListener('click', startGame);
+      card.querySelector('[data-act="exit"]').addEventListener('click', endGame);
+      stage.appendChild(card);
+      if (score >= 8) audio.chime();
+      live.textContent = `${score} out of ${ROUNDS} censored. ${rating(score)}`;
+      card.querySelector('[data-act="again"]').focus({ preventScroll: true });
+    }
+
+    function endGame() {
+      if (!game) return;
+      game.timers.forEach(clearTimeout);
+      if (game.hud) game.hud.remove();
+      game = null;
+      drag = null;
+      clearRound();
+      stage.querySelectorAll('.results').forEach(e => e.remove());
+      stage.classList.remove('is-game');
+      document.getElementById('play').focus({ preventScroll: true });
+    }
+
+    document.getElementById('play').addEventListener('click', startGame);
+
+    // ---------- A couple of strips already on the page ----------
+    function preset(rollId, fx, fy, len, angle) {
+      const w = stage.clientWidth, h = stage.clientHeight;
+      const s = makeStrip(ROLLS.find(r => r.id === rollId), w * fx, h * fy);
+      s.set(Math.min(len, w * .8), angle);
+      s.tear();
+    }
+    const narrow = stage.clientWidth < 600;
+    preset('love', narrow ? -.05 : .12, narrow ? .2 : .16, narrow ? 260 : 380, -.2);
+    preset('grumpy', narrow ? .42 : .6, narrow ? .84 : .8, narrow ? 300 : 420, .12);
+  </script>
+</body>
+</html>
