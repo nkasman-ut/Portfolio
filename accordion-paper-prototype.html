@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accordion paper — portfolio prototype</title>
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #DCECEF;
+      --ink: #413D38;
+      --ink-soft: #7A7369;
+      /* Hairline on every panel edge: same brown as the soft ink. */
+      --line: var(--ink-soft);
+      --paper: #FBF9F4;
+      --paper-back: #EFEAE1;
+      --rule: #E4DED3;
+      --hl: #E4EEC6;
+
+      --font-accent: "Gotu", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+
+      /* Set from JS so CSS and the fold maths agree. */
+      --panel-w: 920px;
+      --panel-h: 520px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { margin: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    /* The page scrolls normally; this spacer just gives it the length.
+       Everything you see sits in the fixed stage and is driven by scrollY. */
+    .spacer { width: 1px; }
+
+    /* ---------- 3D stage ---------- */
+    .stage {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      perspective: 1000px; /* lower = deeper 3D */
+      perspective-origin: 50% 50%;
+    }
+
+    .sheet {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .panel {
+      position: absolute;
+      top: 0;
+      left: calc(var(--panel-w) / -2);
+      width: var(--panel-w);
+      height: var(--panel-h);
+      transform-origin: 50% 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      overflow: hidden;
+    }
+
+    /* Paper: off-white with a whisper of grain. */
+    .face--front {
+      background-color: var(--paper);
+      background-image:
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.22  0 0 0 0 0.18  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    }
+
+    .face--back {
+      background: var(--paper-back);
+      transform: rotateX(180deg);
+    }
+
+    /* Thin outline on both faces, drawn above the content and shading. */
+    .face::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 1px solid var(--line);
+      pointer-events: none;
+    }
+    /* One line per crease: each panel draws its top edge only, so a crease
+       isn't drawn twice (once by each panel). The last panel closes the
+       sheet. The back face is flipped, so its edges swap. */
+    .face--front::after { border-bottom-width: 0; }
+    .face--back::after { border-top-width: 0; }
+    .panel:last-child .face--front::after { border-bottom-width: 1px; }
+    .panel:last-child .face--back::after { border-top-width: 1px; }
+
+    /* Light comes from above: panels facing up brighten, facing down darken.
+       --lit / --dim are set per panel from its fold angle. */
+    .shade {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        /* Facing up: bright at the top crease, falling into the valley below. */
+        linear-gradient(to bottom, rgba(255, 253, 248, calc(var(--lit, 0) * 0.7)) 0%, rgba(255, 253, 248, 0) 45%, rgba(52, 44, 34, calc(var(--lit, 0) * 0.16)) 100%),
+        /* Facing down: in shadow, deepest toward the crease it folds into. */
+        linear-gradient(to bottom, rgba(52, 44, 34, calc(var(--dim, 0) * 0.30)), rgba(52, 44, 34, calc(var(--dim, 0) * 0.62)));
+    }
+
+    /* ---------- panel content ---------- */
+    .inner {
+      position: absolute;
+      inset: 0;
+      padding: clamp(24px, 5vh, 64px) max(clamp(20px, 5vw, 72px), calc((100% - 1280px) / 2));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .label {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--rule);
+      flex: none;
+    }
+    .label span:last-child { font-variant-numeric: tabular-nums; }
+
+    h1, h2, h3, p { margin: 0; }
+
+    .display {
+      font-family: var(--font-accent);
+      font-weight: 400;
+      letter-spacing: -0.05em;
+      line-height: 1;
+      font-size: clamp(56px, 12.5vw, 176px);
+      margin-top: auto;
+    }
+    .lede {
+      font-size: clamp(18px, 2.28vw, 25.2px);
+      line-height: 1.4;
+      max-width: 30ch;
+      color: var(--ink);
+    }
+    .cover-foot {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+    .hint { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-weight: 500; }
+    .hint svg { animation: nudge 1.6s ease-in-out infinite; }
+    @keyframes nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+
+    .h2 {
+      font-family: var(--font-accent);
+      font-weight: 400;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      font-size: clamp(24px, 3.6vw, 40px);
+    }
+    .body {
+      font-size: clamp(13.5px, 1.4vw, 17px);
+      line-height: 1.55;
+      color: #4E4943;
+      max-width: 46ch;
+    }
+    .stat {
+      background: linear-gradient(to bottom, transparent 18%, var(--hl) 18%, var(--hl) 88%, transparent 88%);
+      padding: 0 2px;
+      font-weight: 600;
+      color: #322E2A;
+    }
+
+    /* ---------- Project bento ----------
+       Each tile is a size container. Media inside is sized with container
+       units to the largest box that fits at its native aspect ratio, so
+       screens are never cropped; the coloured card fills the rest. */
+    .bento {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: clamp(8px, 1.2vw, 14px);
+    }
+    .bento--p1 {
+      grid-template-columns: 0.95fr 1.5fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      grid-template-areas: "text main side" "stat main stat2";
+    }
+    .bento--p2 {
+      grid-template-columns: 1.1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      grid-template-areas: "text v1 v2" "stat v1 v2";
+    }
+    .bento--p3 {
+      grid-template-columns: 1fr 1.2fr;
+      grid-template-rows: 1fr;
+      grid-template-areas: "text phones";
+    }
+    /* Patient Care: the screenshots carry their own frames, so no card. */
+    .bento--p3 .phones { padding: 0; border-radius: 0; overflow: visible; }
+
+    .tile {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .tile--text {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 4px 8px 4px 0;
+    }
+    .tile--text .body { margin-top: auto; }
+
+    .tile--media {
+      container-type: size;
+      display: grid;
+      place-items: center;
+      padding: clamp(10px, 4%, 26px);
+    }
+    .fit {
+      width: min(100cqw, 100cqh * var(--ar));
+      aspect-ratio: var(--ar);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 1px 2px rgba(40, 36, 30, 0.12), 0 10px 28px rgba(40, 36, 30, 0.16);
+    }
+    .fit video { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+    .tile--green { background: #D5E3B0 url("assets/img/proj2-tex-green.png") 50% 50% / cover; }
+    .tile--tan   { background: #DBD1BF url("assets/img/proj2-tex-rot.png") 50% 50% / cover; }
+    .tile--blue  { background: #A0B2CC; }
+    .tile--paper { background: #F1ECE3; }
+
+    .tile--stat {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 4px;
+      padding: clamp(14px, 1.8vw, 22px);
+    }
+    .tile--stat b {
+      font-family: var(--font-accent);
+      font-weight: 400;
+      font-size: clamp(34px, 4.4vw, 64px);
+      letter-spacing: -0.05em;
+      line-height: 1;
+      color: #322E2A;
+    }
+    .tile--stat span { font-size: 13px; line-height: 1.35; color: #4E4943; max-width: 22ch; }
+
+
+    /* Patient Care screens: a 2×2 grid, each as large as fits the tile at
+       the screenshots' 589:979 ratio; stacked one per row on phones. */
+    .phones {
+      --cols: 2;
+      --rows: 2;
+      --pg: 14px;
+      display: grid;
+      grid-template-columns: repeat(var(--cols), auto);
+      justify-content: center;
+      align-content: center;
+      gap: var(--pg);
+    }
+    .phones img {
+      display: block;
+      height: min((100cqh - (var(--rows) - 1) * var(--pg)) / var(--rows),
+                  (100cqw - (var(--cols) - 1) * var(--pg)) / var(--cols) / 0.6016);
+      width: auto;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(40, 50, 70, 0.18);
+    }
+
+    /* Short resume on the "about" panel */
+    .resume { margin-top: clamp(14px, 4vh, 40px); }
+    .exp--edu { margin-top: clamp(12px, 2.5vh, 28px); }
+    .exp-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+      margin-bottom: 10px;
+    }
+    .exp-list { list-style: none; padding: 0; margin: 0; }
+    .exp-list li {
+      display: grid;
+      grid-template-columns: 8.5em minmax(0, 1fr) minmax(0, 1fr);
+      gap: 4px 20px;
+      align-items: baseline;
+      padding: 9px 0;
+      border-top: 1px solid var(--rule);
+      font-size: clamp(14px, 1.5vw, 16px);
+      line-height: 1.35;
+    }
+    .exp-yr { font-size: 0.85em; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .exp-role { color: var(--ink); }
+    .exp-co { color: #4E4943; }
+
+    /* Wide screens: Education sits beside Experience to save height. */
+    @media (min-width: 961px) and (min-aspect-ratio: 1/1) {
+      .resume {
+        display: grid;
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+        gap: 0 clamp(24px, 3vw, 48px);
+        align-items: start;
+      }
+      .exp--edu { margin-top: 0; }
+      .exp--edu .exp-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
+      .exp--edu .exp-role { grid-column: 1; grid-row: 1; }
+      .exp--edu .exp-co { grid-column: 1; grid-row: 2; color: var(--ink-soft); }
+      .exp--edu .exp-yr { grid-column: 2; grid-row: 1; }
+    }
+
+    /* Index on the "about" panel */
+    .toc { list-style: none; padding: 0; margin: auto 0 0; border-top: 1px solid var(--rule); }
+    .toc li { border-bottom: 1px solid var(--rule); }
+    .toc a {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      padding: 10px 0;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: clamp(14px, 1.6vw, 17px);
+    }
+    .toc a span:first-child { font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; width: 20px; flex: none; }
+    .toc a span:last-child { margin-left: auto; color: var(--ink-soft); transition: transform 200ms ease; }
+    .toc a:hover span:last-child { transform: translateX(3px); }
+
+    .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      border: 1px solid #D6CFC3;
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.5);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 160ms ease, border-color 160ms ease;
+    }
+    .chip:hover { background: #fff; border-color: #BDB4A6; }
+    .chip--ink { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .chip--ink:hover { background: #2E2B27; border-color: #2E2B27; }
+
+    .play {
+      list-style: none;
+      padding: 0;
+      margin: auto 0 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .play a {
+      display: block;
+      height: 100%;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #F1ECE3;
+      color: var(--ink);
+      text-decoration: none;
+      transition: background 160ms ease;
+    }
+    .play a:hover { background: #EAE3D7; }
+    .play strong { display: block; font-family: var(--font-accent); font-weight: 400; font-size: 19px; letter-spacing: -0.03em; }
+    .play small { font-size: 12.5px; color: var(--ink-soft); }
+
+    .signoff {
+      font-family: var(--font-accent);
+      font-size: clamp(44px, 9vw, 96px);
+      letter-spacing: -0.05em;
+      line-height: 1;
+      margin-top: auto;
+    }
+
+    /* Narrow or portrait panels: text across the top, tiles in two columns. */
+    @media (max-width: 720px), (max-aspect-ratio: 1/1) {
+      .tile--text { padding: 0; }
+      .tile--text .body { margin-top: 0; }
+      .bento--p1 {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1.4fr 1fr;
+        grid-template-areas: "text text" "main main" "side stat";
+      }
+      .bento--p1 [style*="stat2"] { display: none; }
+      .bento--p2 {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1fr auto;
+        grid-template-areas: "text text" "v1 v2" "stat stat";
+      }
+      .bento--p3 {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+        grid-template-areas: "text" "phones";
+      }
+      .phones { --cols: 2; --rows: 2; --pg: 10px; }
+      .tile--stat { flex-direction: row; align-items: baseline; gap: 12px; }
+    }
+    /* Phones: stack every tile full-width so screens are as big as
+       possible. Panels grow taller than the screen to fit (see measure()). */
+    @media (max-width: 720px) {
+      /* Full-bleed on phones: paper colour behind, no side outlines, so you
+         only ever see the sheet itself. Creases keep their line. */
+      body, .stage { background: var(--paper); }
+      .face::after { border-left-width: 0; border-right-width: 0; }
+      .panel:first-child .face--front::after,
+      .panel:last-child .face--front::after { border-top-width: 0; border-bottom-width: 0; }
+      .panel:last-child .face--front::after { border-top-width: 1px; }
+      .inner { bottom: auto; min-height: 100%; }
+      .bento { flex: none; display: flex; flex-direction: column; gap: 10px; }
+      .tile--media { container-type: inline-size; padding: 14px; }
+      .fit { width: 100%; }
+      .phones { --cols: 1; --pg: 12px; }
+      .phones img { width: 100cqw; height: auto; }
+      .bento--p1 [style*="stat2"] { display: flex; }
+      .tile--stat { padding: 14px 16px; }
+      .tile--stat b { font-size: 34px; }
+      .play { grid-template-columns: 1fr; gap: 6px; }
+      .play a { padding: 10px 14px; }
+      .play strong { font-size: 17px; }
+      .toc a { padding: 8px 0; }
+      .resume { margin-bottom: 24px; }
+      .exp-list li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; }
+      .exp-role { grid-column: 1; grid-row: 1; }
+      .exp-co { grid-column: 1; grid-row: 2; color: var(--ink-soft); }
+      .exp-yr { grid-column: 2; grid-row: 1; }
+    }
+    @media (max-width: 360px) {
+      .label span:first-child { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .chip { padding: 8px 12px; font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage" id="stage">
+    <div class="sheet" id="sheet">
+
+      <!-- 01 · Cover -->
+      <section class="panel" aria-label="Cover">
+        <div class="face face--front">
+          <div class="inner">
+            <h1 class="display">I’m Nathalia</h1>
+            <p class="lede">Product Designer with 6+ years of experience designing end-to-end.</p>
+            <div class="cover-foot">
+              <span>Currently at User Interviews</span>
+              <span class="hint" id="hint">Scroll to unfold
+                <svg width="12" height="14" viewBox="0 0 12 14" fill="none" aria-hidden="true"><path d="M6 1v11M1.5 7.5 6 12l4.5-4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 02 · About + index -->
+      <section class="panel" aria-label="About">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>About</span><span>02</span></div>
+            <h2 class="h2">Building 0-to-1 products,<br />from research to shipped.</h2>
+            <p class="body">I lead design end-to-end — framing the problem, running the research, and sweating the interaction details until it ships. Lately that means AI-native tools for researchers.</p>
+            <div class="resume">
+              <div class="exp">
+                <p class="exp-label">Experience</p>
+                <ol class="exp-list">
+                  <li><span class="exp-yr">2021 — Now</span><span class="exp-role">Lead Product Designer</span><span class="exp-co">User Interviews</span></li>
+                  <li><span class="exp-yr">2020 — 2021</span><span class="exp-role">Product Designer</span><span class="exp-co">AstraZeneca Digital Health</span></li>
+                  <li><span class="exp-yr">2020 — 2021</span><span class="exp-role">Product Design Consultant</span><span class="exp-co">Jago Coffee</span></li>
+                </ol>
+              </div>
+              <div class="exp exp--edu">
+                <p class="exp-label">Education</p>
+                <ol class="exp-list">
+                  <li><span class="exp-yr">2017 — 2020</span><span class="exp-role">BFA Interaction Design</span><span class="exp-co">California College of the Arts</span></li>
+                </ol>
+              </div>
+            </div>
+            <ul class="toc">
+              <li><a href="#" data-goto="2"><span>03</span><span>AI-assistant for Research Project Creation</span><span>↓</span></a></li>
+              <li><a href="#" data-goto="3"><span>04</span><span>AI-powered Research Analysis</span><span>↓</span></a></li>
+              <li><a href="#" data-goto="4"><span>05</span><span>Patient Care App</span><span>↓</span></a></li>
+              <li><a href="#" data-goto="5"><span>06</span><span>Playground</span><span>↓</span></a></li>
+            </ul>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 03 · Project -->
+      <section class="panel" aria-label="AI-assistant for Research Project Creation">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>User Interviews</span><span>03</span></div>
+            <div class="bento bento--p1">
+              <div class="tile tile--text" style="grid-area:text">
+                <h2 class="h2">AI-assistant for Research Project Creation</h2>
+                <p class="body">Led design end-to-end as the sole designer of the squad. Lifted draft-to-launch conversion to <span class="stat">54%</span>, reaching <span class="stat">17%</span> of all launched projects within <span class="stat">3 months</span> of GA.</p>
+              </div>
+              <div class="tile tile--media tile--green" style="grid-area:main">
+                <div class="fit" style="--ar: 1308 / 988"><video src="assets/img/PCA-walkthrough.mp4" loop muted playsinline preload="metadata"></video></div>
+              </div>
+              <div class="tile tile--media tile--blue" style="grid-area:side">
+                <div class="fit" style="--ar: 16 / 9"><video src="assets/img/ProjectCreationAgent-Walkthru.mp4" loop muted playsinline preload="metadata"></video></div>
+              </div>
+              <div class="tile tile--stat tile--tan" style="grid-area:stat"><b>54%</b><span>draft-to-launch conversion</span></div>
+              <div class="tile tile--stat tile--paper" style="grid-area:stat2"><b>17%</b><span>of all launched projects, 3 months after GA</span></div>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 04 · Project -->
+      <section class="panel" aria-label="AI-powered Research Analysis">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>User Interviews</span><span>04</span></div>
+            <div class="bento bento--p2">
+              <div class="tile tile--text" style="grid-area:text">
+                <h2 class="h2">AI-powered Research Analysis</h2>
+                <p class="body">Drove design and research for a 0-1 product line, growing feature adoption to <span class="stat">12%</span> across <span class="stat">10+</span> feature launches.</p>
+              </div>
+              <div class="tile tile--media tile--green" style="grid-area:v1">
+                <div class="fit" style="--ar: 720 / 928"><video src="assets/img/Insights-Generation.mp4" loop muted playsinline preload="metadata"></video></div>
+              </div>
+              <div class="tile tile--media tile--tan" style="grid-area:v2">
+                <div class="fit" style="--ar: 720 / 928"><video src="assets/img/Create-clip.mp4" loop muted playsinline preload="metadata"></video></div>
+              </div>
+              <div class="tile tile--stat tile--paper" style="grid-area:stat"><b>10+</b><span>feature launches, adoption up to 12%</span></div>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 05 · Project -->
+      <section class="panel" aria-label="Patient Care App">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>AstraZeneca</span><span>05</span></div>
+            <div class="bento bento--p3">
+              <div class="tile tile--text" style="grid-area:text">
+                <h2 class="h2">Patient Care App</h2>
+                <p class="body">Reimagined how patients with neuropathy log symptoms, exploring voice and touch input so patients can log with ease and providers spot changes sooner.</p>
+              </div>
+              <div class="tile tile--media phones" style="grid-area:phones">
+                <img width="589" height="979" src="assets/img/proj3-01.png" alt="Patient Care App, screen 1" />
+                <img width="589" height="979" src="assets/img/proj3-02.png" alt="Patient Care App, screen 2" />
+                <img width="589" height="979" src="assets/img/proj3-03.png" alt="Patient Care App, screen 3" />
+                <img width="589" height="979" src="assets/img/proj3-04.png" alt="Patient Care App, screen 4" />
+              </div>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 06 · Playground -->
+      <section class="panel" aria-label="Playground">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>Playground</span><span>06</span></div>
+            <h2 class="h2">Things I make<br />to stay curious.</h2>
+            <ul class="play">
+              <li><a href="advent-2026.html"><strong>Advent 2026</strong><small>A tiny interaction a day</small></a></li>
+              <li><a href="motion-playground.html"><strong>Motion Playground</strong><small>Easing &amp; timing presets</small></a></li>
+              <li><a href="memory-printer.html"><strong>Memory Printer</strong><small>Experiment</small></a></li>
+              <li><a href="game.html"><strong>Game</strong><small>Experiment</small></a></li>
+            </ul>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+      <!-- 07 · Contact -->
+      <section class="panel" aria-label="Contact">
+        <div class="face face--front">
+          <div class="inner">
+            <div class="label"><span>Fin</span><span>07</span></div>
+            <p class="signoff">Say hi.</p>
+            <p class="body">That’s the whole sheet. Open to chatting about product, AI tools and the small details.</p>
+            <div class="links">
+              <a class="chip chip--ink" href="https://www.linkedin.com/in/natkasman/" target="_blank" rel="noopener">LinkedIn</a>
+              <a class="chip" href="/resume">Resume</a>
+              <a class="chip" href="https://www.threads.com/@nattty.k" target="_blank" rel="noopener">Threads</a>
+              <a class="chip" href="https://x.com/nksmn" target="_blank" rel="noopener">X</a>
+              <button class="chip" type="button" data-goto="0">Fold it back up ↑</button>
+            </div>
+          </div>
+          <div class="shade"></div>
+        </div>
+        <div class="face face--back"><div class="shade"></div></div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="spacer" id="spacer"></div>
+
+  <script>
+  (function () {
+    var sheet = document.getElementById('sheet');
+    var spacer = document.getElementById('spacer');
+    var hint = document.getElementById('hint');
+    var panels = Array.prototype.slice.call(sheet.querySelectorAll('.panel'));
+    var N = panels.length;
+
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    var DEG = Math.PI / 180;
+
+    // Fold tuning (perspective lives in the .stage CSS).
+    var S = {
+      angle: 60,       // degrees a folded page sits from the screen
+      reach: 2.5,      // panel-heights from centre until fully folded
+      hold: 0.6,       // screens of scrolling a page stays flat and still
+      landing: 0.5,    // screens of scrolling spent slowing into / out of a hold
+      smooth: 0.43,    // per-frame catch-up; 1 = no smoothing
+      shade: 2.05,     // light / shadow strength
+      blur: 3          // px of blur on a page's content at full shadow
+    };
+
+    // Model: the sheet is one long strip in "flat" pixels (panel heights laid
+    // end to end). F is the point on that strip shown at the centre of the
+    // screen. The panel under F lies flat and faces you; panels fold harder
+    // the further they are from F, alternating mountain / valley.
+    var W, H, VH, Z, maxScroll;
+    var heights = [], starts = [], total = 0;
+    // Scroll -> F map, through knots (scroll, F). F follows scroll, but pauses
+    // ("holds") at each page's resting point and eases into and out of it.
+    var knotS = [], knotF = [], knotR = [], restScroll = [];
+    var target = 0, cur = 0;
+    var shades = panels.map(function (p) { return p.querySelectorAll('.shade'); });
+    var videos = panels.map(function (p) { return p.querySelector('video'); });
+    var inners = panels.map(function (p) { return p.querySelector('.face--front .inner'); });
+    var lastBlur = [];
+
+    function measure() {
+      // clientWidth, not innerWidth, so the paper never slides under the scrollbar.
+      var vw = document.documentElement.clientWidth;
+      VH = window.innerHeight;
+      var phone = vw <= 720;
+      // Desktop: panels are laid out at LAYOUT_Z and drawn at Z (20% bigger),
+      // so the open panel leaves room for the folds above and below.
+      // Phones: the sheet fills the screen edge to edge.
+      var LAYOUT_Z = 0.82;
+      Z = phone ? 1 : LAYOUT_Z * 1.2;
+      W = phone ? vw : Math.round(Math.min(vw * 0.7, 1000) / LAYOUT_Z);
+      H = phone ? VH : Math.round(Math.max(456, VH * 0.62 * 1.2) / LAYOUT_Z);
+      document.documentElement.style.setProperty('--panel-w', W + 'px');
+      document.documentElement.style.setProperty('--panel-h', H + 'px');
+
+      // Panels grow to fit their content (phones), never shrink below H.
+      var y = 0;
+      for (var k = 0; k < N; k++) {
+        panels[k].style.height = H + 'px';
+        var h = Math.max(H, Math.ceil(inners[k].offsetHeight));
+        panels[k].style.height = h + 'px';
+        heights[k] = h;
+        starts[k] = y;
+        y += h;
+      }
+      total = y;
+      buildMap();
+      spacer.style.height = (maxScroll + VH) + 'px';
+      target = clamp(window.scrollY, 0, maxScroll);
+    }
+
+    function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+    // Builds the scroll -> F knots and each page's resting scroll position.
+    function buildMap() {
+      var D = reduce ? 0 : Math.max(0, S.hold) * VH;
+      var L = reduce ? 0 : Math.max(0, S.landing) * VH;
+      var sc = 0, f = H / 2;
+      knotS = [0]; knotF = [f]; knotR = [0];
+      // A move eases in and out over r px of scroll at each end (cosine
+      // velocity ramp), cruising 1:1 in between; it costs r px extra scroll.
+      function to(nf, extra) {
+        var r = nf > f ? Math.min(L, nf - f) : 0;
+        sc += (nf - f) + r + (extra || 0); f = nf;
+        knotS.push(sc); knotF.push(f); knotR.push(r);
+      }
+      for (var k = 0; k < N; k++) {
+        var a = starts[k] + H / 2, b = starts[k] + heights[k] - H / 2;
+        if (a > f) to(a);
+        // Pause on arrival (half), and before leaving (half). The first and
+        // last pages get the whole pause on their one open side.
+        var pre = k === 0 ? 0 : (k === N - 1 ? D : D / 2);
+        var post = k === N - 1 ? 0 : (k === 0 ? D : D / 2);
+        if (pre) to(f, pre);
+        restScroll[k] = sc;
+        if (b > f) to(b);
+        if (post) to(f, post);
+      }
+      maxScroll = sc;
+    }
+    // Distance covered after s px of a ramp of length r (speed 0 -> 1).
+    function rampIn(s, r) { return r > 0 ? s / 2 - (r / (2 * Math.PI)) * Math.sin(Math.PI * s / r) : s; }
+    // Scroll position -> point on the strip at screen centre.
+    function focusAt(scroll) {
+      for (var i = 1; i < knotS.length; i++) {
+        if (scroll <= knotS[i]) {
+          var f0 = knotF[i - 1], lf = knotF[i] - f0;
+          if (lf <= 0) return f0;                      // holding
+          var ls = knotS[i] - knotS[i - 1], r = knotR[i];
+          var u = clamp(scroll - knotS[i - 1], 0, ls);
+          if (u < r) return f0 + rampIn(u, r);          // easing in
+          if (u > ls - r) return f0 + lf - rampIn(ls - u, r); // easing out
+          return f0 + r / 2 + (u - r);                  // cruising
+        }
+      }
+      return knotF[knotF.length - 1];
+    }
+    // Inverse: the first scroll position that centres strip point F.
+    function scrollFor(F) {
+      for (var i = 1; i < knotS.length; i++) {
+        if (F <= knotF[i] && knotF[i] > knotF[i - 1]) {
+          var lo = knotS[i - 1], hi = knotS[i];
+          for (var n = 0; n < 30; n++) {
+            var mid = (lo + hi) / 2;
+            if (focusAt(mid) < F) lo = mid; else hi = mid;
+          }
+          return hi;
+        }
+      }
+      return maxScroll;
+    }
+
+    // Distance from the focus point to panel k, in panel heights. 0 only while
+    // the panel fills the view (its centre, or anywhere inside a tall panel),
+    // so between two panels both are half folded and the crease is on screen.
+    function dist(k, F) {
+      var a = starts[k] + H / 2, b = starts[k] + heights[k] - H / 2;
+      if (F < a) return (a - F) / H;
+      if (F > b) return (F - b) / H;
+      return 0;
+    }
+    // Ease-out: folds start gently next to the open panel, then tighten.
+    function foldAngle(d) {
+      if (reduce) return 0;
+      var t = clamp(d / S.reach, 0, 1);
+      return S.angle * (1 - (1 - t) * (1 - t));
+    }
+
+    function layout(scroll) {
+      var F = focusAt(scroll);
+      var y = 0, z = 0, ys = [], zs = [], as = [];
+      for (var k = 0; k < N; k++) {
+        // Concertina: alternate valley / mountain.
+        var sign = k % 2 === 1 ? -1 : 1;
+        var a = foldAngle(dist(k, F)) * sign;
+        ys[k] = y; zs[k] = z; as[k] = a;
+        panels[k].style.transform =
+          'translate3d(0,' + y.toFixed(2) + 'px,' + z.toFixed(2) + 'px) rotateX(' + a.toFixed(3) + 'deg)';
+
+        var sn = Math.sin(a * DEG);
+        var lit = Math.max(0, sn) * S.shade, dim = Math.max(0, -sn) * S.shade;
+        for (var j = 0; j < shades[k].length; j++) {
+          shades[k][j].style.setProperty('--lit', lit.toFixed(3));
+          shades[k][j].style.setProperty('--dim', dim.toFixed(3));
+        }
+        // Pages turned into shadow go soft and fuzzy. Rounded to 0.1px and
+        // only written when it changes; none (not blur(0)) keeps flat text crisp.
+        var bl = Math.round(Math.max(0, -sn) * S.blur * 10) / 10;
+        if (bl !== lastBlur[k]) {
+          lastBlur[k] = bl;
+          inners[k].style.filter = bl > 0 ? 'blur(' + bl + 'px)' : 'none';
+        }
+
+        y += heights[k] * Math.cos(a * DEG);
+        z += heights[k] * Math.sin(a * DEG);
+      }
+
+      // Where F actually sits in 3D, so the camera can centre on it.
+      var f = 0;
+      while (f < N - 1 && F >= starts[f + 1]) f++;
+      var off = F - starts[f];
+      var fy = ys[f] + off * Math.cos(as[f] * DEG);
+      var fz = zs[f] + off * Math.sin(as[f] * DEG);
+      sheet.style.transform =
+        'translate3d(0,' + (VH / 2).toFixed(1) + 'px,0) scale3d(' + Z + ',' + Z + ',' + Z + ') ' +
+        'translate3d(0,' + (-fy).toFixed(2) + 'px,' + (-fz).toFixed(2) + 'px)';
+
+      hint.style.opacity = String(Math.max(0, 1 - scroll / (H * 0.25)));
+
+      // Only play videos on the open panel.
+      for (var v = 0; v < N; v++) {
+        if (!videos[v]) continue;
+        var on = dist(v, F) < 0.3;
+        if (on && videos[v].paused) videos[v].play().catch(function () {});
+        else if (!on && !videos[v].paused) videos[v].pause();
+      }
+    }
+
+    var last = performance.now();
+    function frame(now) {
+      var dt = Math.min(64, now - last); last = now;
+      // Light smoothing so mouse-wheel steps glide instead of jump.
+      var k = reduce ? 1 : 1 - Math.pow(1 - S.smooth, dt / 16.67);
+      cur += (target - cur) * k;
+      if (Math.abs(target - cur) < 0.3) cur = target;
+      layout(cur);
+      requestAnimationFrame(frame);
+    }
+
+    function scrollToY(y) {
+      window.scrollTo({ top: clamp(y, 0, maxScroll), behavior: reduce ? 'auto' : 'smooth' });
+    }
+    // Open panel k: land in the middle of its pause (tall panels show their top).
+    function goTo(k) { scrollToY(restScroll[k]); }
+
+    window.addEventListener('scroll', function () {
+      target = clamp(window.scrollY, 0, maxScroll);
+    }, { passive: true });
+    window.addEventListener('resize', measure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+    document.addEventListener('click', function (e) {
+      var g = e.target.closest('[data-goto]');
+      if (g) { e.preventDefault(); goTo(+g.getAttribute('data-goto')); return; }
+      // Clicking a still-folded panel unfolds to it instead of following links.
+      var p = e.target.closest('.panel');
+      if (p) {
+        var idx = panels.indexOf(p);
+        if (dist(idx, focusAt(cur)) > 0.1) { e.preventDefault(); goTo(idx); }
+      }
+    });
+
+    // Tabbing to something off screen scrolls the sheet to it.
+    document.addEventListener('focusin', function (e) {
+      var p = e.target.closest && e.target.closest('.panel');
+      if (!p) return;
+      var idx = panels.indexOf(p);
+      var off = 0;
+      for (var el = e.target; el && el !== p; el = el.offsetParent) off += el.offsetTop;
+      var y = starts[idx] + off;
+      var F = focusAt(target);
+      if (y < F - H * 0.45 || y > F + H * 0.45) scrollToY(scrollFor(clamp(y, H / 2, total - H / 2)));
+    });
+
+    measure();
+    cur = target;
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
