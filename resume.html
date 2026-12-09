@@ -14,8 +14,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <!-- Body: Plus Jakarta Sans. Accent: Gotu (matches the homepage). -->
-  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Body: Plus Jakarta Sans. Accent: Gotu (matches the homepage). Reenie Beanie: the handwritten disk label. -->
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&family=Reenie+Beanie&display=swap" rel="stylesheet" />
 
   <style>
     :root {
@@ -94,6 +94,110 @@
 
     [hidden] { display: none !important; }
 
+    /* ---------- Download as a floppy disk ----------
+       Clicking Download turns the first page into a floppy disk, then drops it into a slot:
+       1. Fold: the page's top-right corner folds down on the diagonal, giving the disk its chamfered corner.
+       2. Sleeve: a black plastic floppy body rises from under the page, a window cut in its top edge,
+          with a paper label pressed onto it: the file's name, written by hand.
+       3. Tuck: the page slowly sinks into the sleeve as the whole thing shrinks to disk size, in the
+          middle of the part of the page that's on screen. The resume's header stays visible as the label.
+       4. Insert: a thin line opens below, seen edge-on, and the disk drops straight into it. The line
+          gives a little, closes behind it, and the download starts.
+       5. Back: the button says "Saved" and the page fades back in, ready to download again.
+       Drawn on a layer laid exactly over the first page; the real page is hidden while it plays.
+       GEOMETRY, in units of the page width W (--w): disk 1.04W tall, fold 0.13W, sleeve 0.76W tall,
+       window from 30% to 86% of the width and 0.28W deep, label from 0.36W down to the bottom edge. */
+    .fd { position: absolute; z-index: 5; pointer-events: none; }
+    .fd__well {
+      position: absolute; inset: 0;
+      display: flex; align-items: flex-end; justify-content: center;   /* the page sinks from the top */
+    }
+    .fd__disk { position: relative; width: var(--w); perspective: 900px; will-change: transform; }
+    .fd__clip {
+      position: absolute; inset: 0;
+      overflow: hidden;
+      border-radius: 4px;
+      filter: drop-shadow(0 1px 1px rgba(40, 34, 30, .07)) drop-shadow(0 12px 24px rgba(40, 34, 30, .1));
+    }
+    /* The page: always full height, pinned to the top, so the header stays as the label. */
+    .fd__paper { position: absolute; left: 0; top: 0; width: 100%; height: var(--h0); background: #FAFAF9; }
+    .fd__paper canvas { display: block; width: 100%; height: 100%; }
+
+    /* The dog-ear: a square on the top-right corner whose top-left → bottom-right diagonal is the fold.
+       Turning it 180° about that diagonal lays the corner flat on the page, back side up. */
+    .fd__flap {
+      position: absolute; right: 0; top: 0;
+      width: calc(var(--w) * .13); height: calc(var(--w) * .13);
+      transform-style: preserve-3d;
+      visibility: hidden;
+    }
+    .fd__face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .fd__front {
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+      background: #FAFAF9 no-repeat right top;
+      background-size: var(--w) var(--h0);
+    }
+    .fd__back { transform: rotate3d(1, 1, 0, 180deg); filter: drop-shadow(-1px 1.5px 1.5px rgba(40, 34, 30, .18)); }
+    .fd__back i {
+      position: absolute; inset: 0;
+      clip-path: polygon(0 0, 0 100%, 100% 100%);
+      /* The paper (#FAFAF9), a shade darker, deepening slightly toward the crease. */
+      background: linear-gradient(to bottom left, #E7E7E4 50%, #EFEFEC 78%, #F2F2F0 100%);
+    }
+
+    /* The floppy body: molded black plastic (drawn in the SVG). */
+    .fd__sleeve {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: calc(var(--w) * .76);
+      transform: translateY(102%);
+      filter: drop-shadow(0 -1px 1.5px rgba(0, 0, 0, .22));
+    }
+    .fd__sleeve svg { display: block; width: 100%; height: 100%; }
+
+    /* The label: paper that runs down to the disk's bottom edge and wraps round it, ruled in four
+       lines; the file's name is written across the middle two, each line at its own slant. */
+    .fd__note {
+      --rule: calc(var(--w) * .09);
+      position: absolute; left: 11%; right: 11%;
+      top: calc(var(--w) * .36); bottom: 0;
+      padding: calc(var(--w) * .04) calc(var(--w) * .045) 0;
+      background-color: #F4F2EC;
+      background-image: repeating-linear-gradient(to bottom,
+        transparent 0, transparent calc(var(--rule) - 1px),
+        rgba(65, 61, 56, .14) calc(var(--rule) - 1px), rgba(65, 61, 56, .14) var(--rule));
+      background-origin: content-box;
+      background-clip: content-box;
+      border-radius: 2px 2px 0 0;
+      box-shadow:
+        0 -1px 1.5px rgba(0, 0, 0, .3),
+        inset 0 0 0 1px rgba(0, 0, 0, .04),
+        inset 0 calc(var(--w) * -.02) calc(var(--w) * .02) calc(var(--w) * -.01) rgba(0, 0, 0, .12);
+      opacity: 0;
+    }
+    .fd__name {
+      display: block;
+      margin-top: var(--rule);
+      font: 400 calc(var(--w) * .095)/var(--rule) "Reenie Beanie", "Bradley Hand", cursive;
+      color: #2B3550;   /* blue-black ballpoint */
+      text-align: center;
+      white-space: nowrap;
+    }
+    .fd__name span { display: block; transform-origin: 50% 100%; }
+    .fd__name span:first-child { transform: translate(calc(var(--w) * -.012), calc(var(--w) * .01)) rotate(-2deg); }
+    .fd__name span:last-child { transform: translate(calc(var(--w) * .03), calc(var(--w) * .008)) rotate(-.8deg); }
+
+    /* The slot: a thin line seen edge-on. Placed and sized from script. */
+    .fd__slit {
+      position: absolute; height: 3px;
+      border-radius: 3px;
+      background: #1C1A19;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 -1px 2px rgba(40, 34, 30, .12);
+      transform: scaleX(0);
+      opacity: 0;
+    }
+
+    .btn.is-busy { opacity: .55; pointer-events: none; }
+
     @media (prefers-reduced-motion: reduce) {
       .btn, .back { transition: none; }
     }
@@ -107,7 +211,7 @@
     <div class="actions" id="actions">
       <a class="btn btn--primary" id="download" href="/assets/resume/Nathalia-Kasman-Resume.pdf" download="Nathalia-Kasman-Resume.pdf">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
-        Download resume
+        <span id="download-label" aria-live="polite">Download resume</span>
       </a>
     </div>
   </header>
@@ -125,10 +229,78 @@
     </div>
   </main>
 
+  <!-- The floppy disk the first page turns into on Download (see "Download as a floppy disk" above). -->
+  <template id="fd-template">
+    <div class="fd" aria-hidden="true">
+      <div class="fd__well">
+        <div class="fd__disk">
+          <div class="fd__clip">
+            <div class="fd__paper"></div>
+            <div class="fd__sleeve">
+              <svg viewBox="0 0 1000 760" preserveAspectRatio="none">
+                <defs>
+                  <!-- Body outline: shoulders, the window, rounded bottom corners. -->
+                  <path id="fd-body" d="M0 0 H292 Q300 0 300 8 V270 Q300 280 310 280 H850 Q860 280 860 270 V8 Q860 0 868 0 H1000 V744 Q1000 760 984 760 H16 Q0 760 0 744 Z" />
+                  <clipPath id="fd-clip"><use href="#fd-body" /></clipPath>
+                  <!-- Matte stipple of molded plastic. -->
+                  <filter id="fd-grain" x="0" y="0" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" />
+                    <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.4 0 0 0 -.55" />
+                  </filter>
+                  <filter id="fd-grain-dark" x="0" y="0" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="2" />
+                    <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -.5" />
+                  </filter>
+                  <linearGradient id="fd-sheen" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#fff" stop-opacity=".09" />
+                    <stop offset=".38" stop-color="#fff" stop-opacity="0" />
+                    <stop offset=".7" stop-color="#fff" stop-opacity=".035" />
+                    <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                  </linearGradient>
+                  <linearGradient id="fd-edge" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fff" stop-opacity=".22" />
+                    <stop offset=".4" stop-color="#fff" stop-opacity=".06" />
+                    <stop offset="1" stop-color="#000" stop-opacity=".35" />
+                  </linearGradient>
+                </defs>
+                <g clip-path="url(#fd-clip)">
+                  <rect width="1000" height="760" fill="#232120" />
+                  <rect width="1000" height="760" filter="url(#fd-grain-dark)" opacity=".5" />
+                  <rect width="1000" height="760" filter="url(#fd-grain)" opacity=".16" />
+                  <rect width="1000" height="760" fill="url(#fd-sheen)" />
+                  <!-- Embossed insert arrow on the left shoulder. -->
+                  <path d="M150 56 L176 100 H124 Z" fill="#fff" opacity=".05" />
+                  <path d="M150 58 L174 99" stroke="#fff" stroke-opacity=".08" stroke-width="2" fill="none" />
+                  <!-- Write-protect window (with its slider) and the HD hole. -->
+                  <rect x="44" y="630" width="64" height="88" rx="5" fill="#121110" />
+                  <rect x="50" y="636" width="52" height="38" rx="3" fill="#2B2927" />
+                  <rect x="44" y="716" width="64" height="2" fill="#fff" opacity=".06" />
+                  <rect x="892" y="630" width="64" height="88" rx="5" fill="#121110" />
+                  <rect x="892" y="716" width="64" height="2" fill="#fff" opacity=".06" />
+                  <!-- Bevelled edge: lit on top, shaded below. -->
+                  <use href="#fd-body" fill="none" stroke="url(#fd-edge)" stroke-width="7" />
+                </g>
+              </svg>
+              <div class="fd__note">
+                <span class="fd__name"><span>Nathalia-Kasman-</span><span>resume.pdf</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="fd__flap">
+            <div class="fd__face fd__front"></div>
+            <div class="fd__face fd__back"><i></i></div>
+          </div>
+        </div>
+      </div>
+      <div class="fd__slit"></div>
+    </div>
+  </template>
+
   <script type="module">
     // Draw each page of the PDF as a plain sheet with PDF.js. No browser PDF
     // viewer (toolbar, thumbnails, gray backdrop), and it works on phones too.
     const PDF = document.getElementById('download').getAttribute('href');
+    let first = null;   // the first page, once drawn (the floppy download starts from it)
     const sheets = document.getElementById('sheets');
     const show = (id) => {
       document.getElementById(id).hidden = false;
@@ -158,10 +330,146 @@
         canvas.setAttribute('aria-label', 'Resume, page ' + n + ' of ' + doc.numPages);
         sheets.appendChild(canvas);
         await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        if (n === 1) first = canvas;
       }
     }
 
     render().catch(() => show('failed'));
+
+    // ---------- Download as a floppy disk (see the CSS for the idea and geometry) ----------
+    const btn = document.getElementById('download');
+    const btnLabel = document.getElementById('download-label');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let busy = false;
+
+    function save() {
+      const a = document.createElement('a');
+      a.href = PDF;
+      a.download = btn.getAttribute('download');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    // Without a drawn page, or with reduced motion, the button is a plain download link.
+    btn.addEventListener('click', (e) => {
+      if (!first || reduce) return;
+      e.preventDefault();
+      if (!busy) floppy();
+    });
+
+    async function floppy() {
+      busy = true;
+      btn.classList.add('is-busy');
+      btn.setAttribute('aria-disabled', 'true');
+      btnLabel.textContent = 'Saving…';
+
+      const r = first.getBoundingClientRect();
+      const W = r.width, H0 = r.height;     // the page
+      const H1 = W * 1.04;                  // the disk
+      const c = W * 0.13;                   // folded corner
+      const s = Math.min(0.62, 280 / W);    // final size: a disk about 280px wide at most
+      const dH = H1 * s;                    // the shrunk disk's height
+      const gap = dH * 0.093;               // between the shrunk disk and the slot
+
+      // Shrink to the middle of the part of the page that's on screen, keeping disk and slot on the page.
+      const visTop = Math.max(r.top, 0), visBot = Math.min(r.bottom, innerHeight);
+      let cy = (visTop + visBot) / 2 - gap / 2;
+      cy = Math.min(Math.max(cy, r.top + dH / 2 + 24), r.bottom - dH / 2 - gap - 24);
+      const cyLocal = cy - r.top;                      // disk centre, in the layer
+      const lift = cyLocal - (H0 - H1 / 2);            // from where the disk's centre is before shrinking
+      const slitY = cyLocal + dH / 2 + gap;
+      const shrunk = `translateY(${lift}px) scale(${s})`;
+      const inserted = `translateY(${lift + slitY - (cyLocal - dH / 2) + 2}px) scale(${s})`;
+
+      // Lay the disk exactly over the first page and hide the page itself.
+      const fd = document.getElementById('fd-template').content.firstElementChild.cloneNode(true);
+      Object.assign(fd.style, {
+        left: r.left + scrollX + 'px', top: r.top + scrollY + 'px',
+        width: W + 'px', height: H0 + 'px',
+      });
+      fd.style.setProperty('--w', W + 'px');
+      fd.style.setProperty('--h0', H0 + 'px');
+      const $ = (sel) => fd.querySelector(sel);
+      const disk = $('.fd__disk'), paper = $('.fd__paper'), flap = $('.fd__flap');
+      const sleeve = $('.fd__sleeve'), note = $('.fd__note'), well = $('.fd__well'), slit = $('.fd__slit');
+      disk.style.height = H0 + 'px';
+      const copy = document.createElement('canvas');
+      copy.width = first.width; copy.height = first.height;
+      copy.getContext('2d').drawImage(first, 0, 0);
+      paper.appendChild(copy);
+      $('.fd__front').style.backgroundImage = `url(${first.toDataURL()})`;
+      Object.assign(slit.style, {
+        left: W / 2 - W * 0.6 * s + 'px', width: W * 1.2 * s + 'px', top: slitY - 1.5 + 'px',
+      });
+      document.body.appendChild(fd);
+      first.style.visibility = 'hidden';
+
+      const play = (el, frames, opts) => el.animate(frames, { fill: 'forwards', ...opts });
+      try {
+        // 1. Fold the corner down; the page loses its corner as the flap takes it over.
+        paper.style.clipPath = `polygon(0 0, ${W - c}px 0, ${W}px ${c}px, ${W}px 100%, 0 100%)`;
+        flap.style.visibility = 'visible';
+        play(flap, [
+          { transform: 'rotate3d(1, 1, 0, 0deg)' },
+          { transform: 'rotate3d(1, 1, 0, 180deg)' },
+        ], { duration: 560, easing: 'cubic-bezier(.55,0,.25,1)' });
+
+        // 2. The sleeve rises from under the page, and the label is pressed onto it.
+        play(sleeve, [{ transform: 'translateY(102%)' }, { transform: 'translateY(0)' }],
+          { duration: 620, delay: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        play(note, [
+          { opacity: 0, transform: 'translateY(-3px) scale(1.05) rotate(-1.2deg)' },
+          { opacity: 1, transform: 'translateY(0) scale(1) rotate(0)' },
+        ], { duration: 300, delay: 860, easing: 'cubic-bezier(.3,.7,.2,1)' });
+
+        // 3. The page sinks into the sleeve, slowly, as the whole thing shrinks.
+        play(disk, [{ height: H0 + 'px' }, { height: H1 + 'px' }],
+          { duration: 1400, delay: 1000, easing: 'cubic-bezier(.65,0,.35,1)' });
+        const shrink = play(disk, [{ transform: 'translateY(0) scale(1)' }, { transform: shrunk }],
+          { duration: 1400, delay: 1000, easing: 'cubic-bezier(.65,0,.35,1)' });
+
+        // 4. A thin line opens below as it finishes shrinking...
+        play(slit, [{ opacity: 0, transform: 'scaleX(0)' }, { opacity: 1, transform: 'scaleX(1)' }],
+          { duration: 420, delay: 2100, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        await shrink.finished;
+
+        // ...and after a short pause the disk drops into it, gathering speed.
+        well.style.clipPath = `inset(-100vh -100vw ${H0 - slitY}px -100vw)`;
+        const insert = play(disk, [{ transform: shrunk }, { transform: inserted }],
+          { duration: 560, delay: 160, easing: 'cubic-bezier(.55,0,.85,.25)' });
+        play(slit, [
+          { transform: 'scaleX(1) scaleY(1)' },
+          { transform: 'scaleX(1.02) scaleY(1.7)', offset: .3 },
+          { transform: 'scaleX(1) scaleY(1)' },
+        ], { duration: 280, delay: 160 + 500, easing: 'ease-out' });
+        await insert.finished;
+        save();
+
+        // The line closes behind it.
+        await play(slit, [{ opacity: 1, transform: 'scaleX(1)' }, { opacity: 0, transform: 'scaleX(0)' }],
+          { duration: 360, delay: 260, easing: 'cubic-bezier(.6,0,.4,1)' }).finished;
+      } catch {
+        save();
+      }
+
+      // 5. "Saved", then the page fades back in where it was, ready to download again.
+      btnLabel.textContent = 'Saved';
+      setTimeout(() => {
+        fd.remove();
+        first.style.visibility = '';
+        first.animate([
+          { opacity: 0, transform: 'translateY(10px)' },
+          { opacity: 1, transform: 'translateY(0)' },
+        ], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      }, 700);
+      setTimeout(() => {
+        btnLabel.textContent = 'Download resume';
+        btn.classList.remove('is-busy');
+        btn.removeAttribute('aria-disabled');
+        busy = false;
+      }, 1300);
+    }
   </script>
 </body>
 </html>

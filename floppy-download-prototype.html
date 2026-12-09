@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Floppy download — prototype</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* IDEA: downloading the resume turns the page into a floppy disk, like a business card die-cut as one.
+       1. Fold: the page's top-right corner folds down on the diagonal (a dog-ear), giving the disk its
+          chamfered corner.
+       2. Sleeve: a black plastic floppy body rises from under the page, a U-shaped window in its top edge.
+       3. Tuck: the page slowly sinks into the sleeve and the whole thing shrinks to disk size. Only the
+          header (above the shoulders) and a strip (through the window) stay visible, like a label.
+       4. Label: as the sleeve rises it carries a paper note on its black body with the file's name.
+       5. Insert: a thin dark line opens below the disk, seen edge-on, and the disk drops straight down
+          into it. The line gives a little as it passes, closes behind it, and the download starts.
+       6. Back: the button says "Saved", then the resume page fades back in, ready to download again.
+       GEOMETRY, in units of the page width W: page 1.294W tall (US Letter), disk 1.04W tall,
+       fold 0.13W, sleeve 0.76W tall, window from 30% to 86% of the width, 0.28W deep.
+       Shrunk to 0.62, the disk's top sits at 0.325W and its bottom at 0.97W from the stage top;
+       the slit is at 1.03W. */
+    :root {
+      --bg: #F2F0ED;
+      --ink: #413D38;
+      --ink-body: #423D38;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --font-accent: "Gotu", Georgia, serif;
+      --w: clamp(220px, 72vw, 340px);
+      --fold: calc(var(--w) * .13);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink-body);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 28px;
+      padding: 40px 16px;
+      min-height: 100dvh;
+      overflow-x: clip;
+    }
+
+    /* ---------- Stage: as tall as the page, the disk sits on its floor ---------- */
+    .stage {
+      position: relative;
+      width: var(--w);
+      height: calc(var(--w) * 1.294);
+    }
+    /* The disk's layer. While inserting it is clipped at the slit, so the disk vanishes into it. */
+    .well {
+      position: absolute; inset: 0;
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+
+    /* ---------- The slit: a thin line, seen edge-on, that the disk drops into ---------- */
+    .slit {
+      position: absolute; left: 50%; top: calc(var(--w) * 1.03 - 1.5px);
+      z-index: 2;
+      width: calc(var(--w) * .74); height: 3px;
+      margin-left: calc(var(--w) * -.37);
+      border-radius: 3px;
+      background: #1C1A19;
+      box-shadow: 0 1px 0 rgba(255, 255, 255, .9), 0 -1px 2px rgba(40, 34, 30, .12);
+      transform: scaleX(0);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .disk {
+      position: relative;
+      width: var(--w);
+      height: calc(var(--w) * 1.294);
+      perspective: 900px;
+      will-change: transform;
+    }
+    .disk__clip {
+      position: absolute; inset: 0;
+      overflow: hidden;
+      border-radius: 3px;
+      filter: drop-shadow(0 1px 1px rgba(40, 34, 30, .08)) drop-shadow(0 14px 28px rgba(40, 34, 30, .12));
+    }
+
+    /* The page: always full Letter height, pinned to the top, so the header stays as the label. */
+    .paper {
+      position: absolute; left: 0; top: 0;
+      width: 100%; height: calc(var(--w) * 1.294);
+      background: #FAFAF9;
+    }
+    .paper canvas { display: block; width: 100%; height: 100%; }
+    /* Stand-in page, shown until (or if) the real PDF draws. */
+    .mock { position: absolute; inset: 0; padding: 9% 9%; display: flex; flex-direction: column; gap: 3.2%; }
+    .mock b { font-family: var(--font-accent); font-weight: 400; color: var(--ink); font-size: calc(var(--w) * .075); line-height: 1; }
+    .mock i { display: block; height: calc(var(--w) * .012); background: #DDD8D0; border-radius: 2px; }
+    .mock i:nth-child(3n) { width: 72%; }
+    .mock i:nth-child(4n) { width: 86%; }
+    .mock i.gap { margin-top: 4%; width: 34%; background: #B9B2A7; }
+
+    /* ---------- The dog-ear ----------
+       A square box on the top-right corner whose top-left → bottom-right diagonal is the fold line.
+       Turning it 180° about that diagonal lays the corner flat on the page, back side up. */
+    .flap {
+      position: absolute; right: 0; top: 0;
+      width: var(--fold); height: var(--fold);
+      transform-style: preserve-3d;
+      transform-origin: 50% 50%;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .flap__face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .flap__front {
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+      background-color: #FAFAF9;
+      background-repeat: no-repeat;
+      background-position: right top;
+      background-size: var(--w) calc(var(--w) * 1.294);
+    }
+    /* Pre-turned so it faces away; after the fold it lands on the lower-left half, facing up. */
+    .flap__back {
+      transform: rotate3d(1, 1, 0, 180deg);
+      filter: drop-shadow(-1px 1.5px 1.5px rgba(40, 34, 30, .18));
+    }
+    .flap__back i {
+      position: absolute; inset: 0;
+      clip-path: polygon(0 0, 0 100%, 100% 100%);
+      /* The resume's paper (#FAFAF9), a shade darker, deepening slightly toward the crease. */
+      background: linear-gradient(to bottom left, #E7E7E4 50%, #EFEFEC 78%, #F2F2F0 100%);
+    }
+
+    /* ---------- The floppy body: molded black plastic ---------- */
+    .sleeve {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      height: calc(var(--w) * .76);
+      transform: translateY(102%);
+      filter: drop-shadow(0 -1px 1.5px rgba(0, 0, 0, .22));
+    }
+    .sleeve svg { display: block; width: 100%; height: 100%; }
+
+    /* The note on the black body: label paper that runs down to the disk's bottom edge and wraps
+       round it, ruled like the writing area on a real disk label, the file's name written in by hand
+       across the middle two of its four lines. Lines every 0.09W, the first one 0.13W from the top. */
+    .note {
+      --rule: calc(var(--w) * .09);
+      position: absolute; left: 11%; right: 11%;
+      top: calc(var(--w) * .36); bottom: 0;
+      padding: calc(var(--w) * .04) calc(var(--w) * .045) 0;
+      background-color: #F4F2EC;
+      background-image: repeating-linear-gradient(to bottom,
+        transparent 0, transparent calc(var(--rule) - 1px),
+        rgba(65, 61, 56, .14) calc(var(--rule) - 1px), rgba(65, 61, 56, .14) var(--rule));
+      background-origin: content-box;
+      background-clip: content-box;
+      border-radius: 2px 2px 0 0;
+      box-shadow:
+        0 -1px 1.5px rgba(0, 0, 0, .3),
+        inset 0 0 0 1px rgba(0, 0, 0, .04),
+        inset 0 calc(var(--w) * -.02) calc(var(--w) * .02) calc(var(--w) * -.01) rgba(0, 0, 0, .12); /* turning the edge */
+      opacity: 0;
+    }
+    /* Blue-black ballpoint, centred, broken over two lines after "Kasman-". Each line is written
+       on its own: a slightly different slant and start, so it doesn't look typeset. */
+    .note__name {
+      display: block;
+      margin-top: var(--rule);   /* one empty line above, one below */
+      font: 400 calc(var(--w) * .095)/var(--rule) "Reenie Beanie", "Bradley Hand", cursive;
+      color: #2B3550;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .note__name span { display: block; transform-origin: 50% 100%; }
+    .note__name span:first-child { transform: translate(calc(var(--w) * -.012), calc(var(--w) * .01)) rotate(-2deg); }
+    .note__name span:last-child { transform: translate(calc(var(--w) * .03), calc(var(--w) * .008)) rotate(-.8deg); }
+
+    /* ---------- Controls ---------- */
+    .btn {
+      font-family: var(--font-body); font-size: 15px; font-weight: 500;
+      border-radius: 10px; padding: 12px 20px;
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--ink); background: var(--ink); color: #fff;
+      cursor: pointer; white-space: nowrap;
+      transition: transform .12s ease, opacity .18s ease;
+    }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+    .btn:hover { opacity: .9; }
+    .btn:active { transform: translateY(1px); }
+    .btn[disabled] { opacity: .55; cursor: default; transform: none; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="well" id="well">
+    <div class="disk" id="disk">
+      <div class="disk__clip">
+        <div class="paper" id="paper">
+          <div class="mock" id="mock" aria-hidden="true">
+            <b>Nathalia Kasman</b>
+            <i style="width:40%"></i>
+            <i class="gap"></i><i></i><i></i><i></i><i></i>
+            <i class="gap"></i><i></i><i></i><i></i><i></i><i></i>
+            <i class="gap"></i><i></i><i></i><i></i>
+          </div>
+        </div>
+
+        <div class="sleeve" id="sleeve" aria-hidden="true">
+          <svg viewBox="0 0 1000 760" preserveAspectRatio="none">
+            <defs>
+              <!-- Body outline: shoulders, the window, rounded bottom corners. -->
+              <path id="fd-body" d="M0 0 H292 Q300 0 300 8 V270 Q300 280 310 280 H850 Q860 280 860 270 V8 Q860 0 868 0 H1000 V744 Q1000 760 984 760 H16 Q0 760 0 744 Z" />
+              <clipPath id="fd-clip"><use href="#fd-body" /></clipPath>
+              <!-- Matte stipple of molded plastic. -->
+              <filter id="fd-grain" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" />
+                <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.4 0 0 0 -.55" />
+              </filter>
+              <filter id="fd-grain-dark" x="0" y="0" width="100%" height="100%">
+                <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="2" seed="2" />
+                <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.4 0 0 0 -.5" />
+              </filter>
+              <linearGradient id="fd-sheen" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#fff" stop-opacity=".09" />
+                <stop offset=".38" stop-color="#fff" stop-opacity="0" />
+                <stop offset=".7" stop-color="#fff" stop-opacity=".035" />
+                <stop offset="1" stop-color="#fff" stop-opacity="0" />
+              </linearGradient>
+              <linearGradient id="fd-edge" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff" stop-opacity=".22" />
+                <stop offset=".4" stop-color="#fff" stop-opacity=".06" />
+                <stop offset="1" stop-color="#000" stop-opacity=".35" />
+              </linearGradient>
+            </defs>
+
+            <g clip-path="url(#fd-clip)">
+              <rect width="1000" height="760" fill="#232120" />
+              <rect width="1000" height="760" filter="url(#fd-grain-dark)" opacity=".5" />
+              <rect width="1000" height="760" filter="url(#fd-grain)" opacity=".16" />
+              <rect width="1000" height="760" fill="url(#fd-sheen)" />
+
+              <!-- Embossed insert arrow on the left shoulder. -->
+              <path d="M150 56 L176 100 H124 Z" fill="#fff" opacity=".05" />
+              <path d="M150 58 L174 99" stroke="#fff" stroke-opacity=".08" stroke-width="2" fill="none" />
+
+              <!-- Write-protect window (with its slider) and the HD hole. -->
+              <rect x="44" y="630" width="64" height="88" rx="5" fill="#121110" />
+              <rect x="50" y="636" width="52" height="38" rx="3" fill="#2B2927" />
+              <rect x="44" y="716" width="64" height="2" fill="#fff" opacity=".06" />
+              <rect x="892" y="630" width="64" height="88" rx="5" fill="#121110" />
+              <rect x="892" y="716" width="64" height="2" fill="#fff" opacity=".06" />
+
+              <!-- Bevelled edge: lit on top, shaded below. -->
+              <use href="#fd-body" fill="none" stroke="url(#fd-edge)" stroke-width="7" />
+            </g>
+          </svg>
+          <!-- The note on the black body: the file's name, on a strip of label paper. -->
+          <div class="note" id="note">
+            <span class="note__name"><span>Nathalia-Kasman-</span><span>resume.pdf</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flap" id="flap" aria-hidden="true">
+        <div class="flap__face flap__front" id="flapFront"></div>
+        <div class="flap__face flap__back"><i></i></div>
+      </div>
+    </div>
+    </div>
+
+    <div class="slit" id="slit" aria-hidden="true"></div>
+  </div>
+
+  <button class="btn" id="download" type="button" aria-live="polite">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+    <span id="label">Download resume</span>
+  </button>
+
+  <script type="module">
+    const PDF = '/assets/resume/Nathalia-Kasman-Resume.pdf';
+    const $ = (id) => document.getElementById(id);
+    const disk = $('disk'), paper = $('paper'), sleeve = $('sleeve'), flap = $('flap');
+    const well = $('well'), slit = $('slit'), note = $('note');
+    const btn = $('download'), label = $('label');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Draw the real first page onto the paper, so the label is the actual resume header.
+    (async () => {
+      try {
+        const pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+        const page = await (await pdfjs.getDocument(PDF).promise).getPage(1);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: (340 / base.width) * Math.min(devicePixelRatio || 1, 3) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.setAttribute('aria-hidden', 'true');
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        $('mock').replaceWith(canvas);
+        // The corner that folds over carries the same bit of page on its front.
+        $('flapFront').style.backgroundImage = `url(${canvas.toDataURL()})`;
+      } catch { /* keep the stand-in page */ }
+    })();
+
+    function save() {
+      const a = document.createElement('a');
+      a.href = PDF;
+      a.download = 'Nathalia-Kasman-Resume.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    let running = [];
+    let played = false;
+    const play = (el, frames, opts) => {
+      const anim = el.animate(frames, { fill: 'forwards', ...opts });
+      running.push(anim);
+      return anim;
+    };
+
+    async function run() {
+      if (played) { reset(); await new Promise(requestAnimationFrame); }
+      played = true;
+      btn.disabled = true;
+      label.textContent = 'Saving…';
+
+      const W = disk.getBoundingClientRect().width;
+      const H0 = W * 1.294;        // the page
+      const H1 = W * 1.04;         // the disk
+      const c = W * 0.13;          // folded corner
+      const s = 0.62;              // final size
+      const ty = H1 / 2 - H0 / 2;  // lift the shrunk disk back to the middle of the stage
+      const top = H0 / 2 - (H1 * s) / 2;     // the shrunk disk's top edge, from the stage top
+      const slitY = W * 1.03;
+      const shrunk = `translateY(${ty}px) scale(${s})`;
+      const inserted = `translateY(${ty + slitY - top + 2}px) scale(${s})`;
+
+      // The page loses its corner the moment the flap takes it over.
+      paper.style.clipPath = `polygon(0 0, ${W - c}px 0, ${W}px ${c}px, ${W}px 100%, 0 100%)`;
+      flap.style.visibility = 'visible';
+
+      if (reduce) {
+        disk.style.visibility = 'hidden';
+        save();
+        return finish();
+      }
+
+      // 1. Fold the corner down.
+      play(flap, [
+        { transform: 'rotate3d(1, 1, 0, 0deg)' },
+        { transform: 'rotate3d(1, 1, 0, 180deg)' },
+      ], { duration: 560, easing: 'cubic-bezier(.55,0,.25,1)' });
+
+      // 2. The sleeve rises from under the page...
+      play(sleeve, [
+        { transform: 'translateY(102%)' },
+        { transform: 'translateY(0)' },
+      ], { duration: 620, delay: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      // ...and the note with the file's name is pressed onto it.
+      play(note, [
+        { opacity: 0, transform: 'translateY(-3px) scale(1.05) rotate(-1.2deg)' },
+        { opacity: 1, transform: 'translateY(0) scale(1) rotate(0)' },
+      ], { duration: 300, delay: 860, easing: 'cubic-bezier(.3,.7,.2,1)' });
+
+      // 3. The page sinks into the sleeve, slowly, as the whole thing shrinks.
+      play(disk, [{ height: H0 + 'px' }, { height: H1 + 'px' }],
+        { duration: 1400, delay: 1000, easing: 'cubic-bezier(.65,0,.35,1)' });
+      const shrink = play(disk, [
+        { transform: 'translateY(0) scale(1)' },
+        { transform: shrunk },
+      ], { duration: 1400, delay: 1000, easing: 'cubic-bezier(.65,0,.35,1)' });
+
+      // 4. A thin line opens below as it finishes shrinking.
+      play(slit, [
+        { opacity: 0, transform: 'scaleX(0)' },
+        { opacity: 1, transform: 'scaleX(1)' },
+      ], { duration: 420, delay: 2100, easing: 'cubic-bezier(.2,.8,.2,1)' });
+
+      await shrink.finished;
+
+      // 5. A short pause, then the disk drops into the line, gathering speed.
+      well.style.clipPath = `inset(-100vh -100vw ${H0 - slitY}px -100vw)`;
+      const insert = play(disk, [{ transform: shrunk }, { transform: inserted }],
+        { duration: 560, delay: 160, easing: 'cubic-bezier(.55,0,.85,.25)' });
+      // The line gives a little as the disk passes through.
+      play(slit, [
+        { transform: 'scaleX(1) scaleY(1)' },
+        { transform: 'scaleX(1.02) scaleY(1.7)', offset: .3 },
+        { transform: 'scaleX(1) scaleY(1)' },
+      ], { duration: 280, delay: 160 + 500, easing: 'ease-out' });
+
+      await insert.finished;
+      save();
+
+      // 6. And closes behind it.
+      await play(slit, [
+        { opacity: 1, transform: 'scaleX(1)' },
+        { opacity: 0, transform: 'scaleX(0)' },
+      ], { duration: 360, delay: 260, easing: 'cubic-bezier(.6,0,.4,1)' }).finished;
+      finish();
+    }
+
+    // No caption: the button says it's saved, then the resume page fades back in where it was,
+    // and the button offers the download again.
+    function finish() {
+      label.textContent = 'Saved';
+      setTimeout(() => {
+        reset();
+        if (!reduce) {
+          well.animate([
+            { opacity: 0, transform: 'translateY(10px)' },
+            { opacity: 1, transform: 'translateY(0)' },
+          ], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        }
+      }, 700);
+      setTimeout(() => {
+        label.textContent = 'Download resume';
+        btn.disabled = false;
+      }, 1300);
+    }
+
+    function reset() {
+      running.forEach((a) => a.cancel());
+      running = [];
+      for (const el of [paper, sleeve, note, disk, flap, well, slit]) el.removeAttribute('style');
+      played = false;
+    }
+
+    btn.addEventListener('click', run);
+    addEventListener('resize', () => { if (played && !btn.disabled) reset(); });
+  </script>
+</body>
+</html>
