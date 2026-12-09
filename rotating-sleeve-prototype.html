@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Rotating sleeve — hero prototype</title>
+  <meta name="description" content="Nathalia Kasman, product designer. A printed card sleeve with a die-cut window: turn the wheel inside to see where she's worked." />
+  <meta name="robots" content="noindex" />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* IDEA: the hero is a lookbook sleeve. A square of butter card with a die-cut window and a thumb notch on the
+       right edge. A printed wheel is riveted inside; push it round with your thumb (drag the edge in the notch, or
+       the window itself) and each job rotates into the window, then settles into its detent.
+       GEOMETRY (all in units of the card width S, pivot measured from the bottom so phones can grow taller):
+       pivot (0.5S, H - 0.51S), wheel radius 0.47S, notch radius 0.12S, window 0.48S x 0.22S starting 0.15S below
+       the pivot. The window spans just under 120deg of the wheel, so three jobs at 120deg never peek into each other. */
+    :root {
+      --bg: #F2F0ED;
+      --ink: #413D38;
+      --ink-soft: #6F685F;
+      --sleeve: #EEE5C2;
+      --wheel: #FBF8F0;
+      --wheel-rim: #ECE6D8;
+
+      --card-green: #D5E3B0;
+      --card-tan: #DBD1BF;
+      --card-blue: #A9BAD2;
+
+      --font-accent: "Gotu", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+
+      --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image: var(--noise); background-size: 220px 220px;
+      mix-blend-mode: soft-light; opacity: .5;
+    }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      position: relative; z-index: 1;
+      min-height: 100dvh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 22px;
+      padding: 48px 16px 40px;
+      overflow-x: clip;   /* the turning wheel's square box would otherwise widen the page on phones */
+    }
+
+    .card {
+      --size: max(272px, min(560px, calc(100vw - 32px), calc(100dvh - 150px)));
+      position: relative;
+      width: var(--size); height: var(--size);
+      user-select: none; -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @media (max-width: 479px) {
+      .card { height: calc(var(--size) * 1.14); }
+    }
+
+    /* The wheel. Its wrapper holds the (screen-space) shadow; the inner disc turns. */
+    .wheel-wrap {
+      position: absolute;
+      left: calc(var(--px) - var(--R)); top: calc(var(--py) - var(--R));
+      width: calc(var(--R) * 2); height: calc(var(--R) * 2);
+      filter: drop-shadow(0 1px 1.5px rgba(40, 30, 15, .35));
+    }
+    .wheel {
+      position: absolute; inset: 0;
+      border-radius: 50%;
+      background: var(--wheel);
+      transform: rotate(var(--theta, 0deg));
+      overflow: hidden;
+      /* Milled grip edge: the solid disc stops 3.4% short of the rim, and a ring of teeth fills the rest.
+         The two mask layers add together, so the edge reads as grooves you push with your thumb. */
+      -webkit-mask:
+        radial-gradient(circle closest-side, #000 calc(100% - 3.4%), transparent calc(100% - 3.4% + .5px)),
+        repeating-conic-gradient(#000 0 2.4deg, transparent 2.4deg 4deg);
+              mask:
+        radial-gradient(circle closest-side, #000 calc(100% - 3.4%), transparent calc(100% - 3.4% + .5px)),
+        repeating-conic-gradient(#000 0 2.4deg, transparent 2.4deg 4deg);
+      will-change: transform;
+      cursor: grab;
+      touch-action: none;
+    }
+    .card.is-dragging .wheel, .card.is-dragging .thumb { cursor: grabbing; }
+    /* The grip band the grooves are cut into, and a thin printed line just inside it */
+    .wheel__rim {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: radial-gradient(circle closest-side, transparent 89%, var(--wheel-rim) 89.3%);
+    }
+    .wheel__ring {
+      position: absolute; inset: 10.6%; border-radius: 50%;
+      border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+    }
+    .wheel::after {
+      content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+      background-image: var(--noise); background-size: 220px 220px;
+      mix-blend-mode: multiply; opacity: .14;
+    }
+
+    /* One printed panel per job, rotated i * 120deg about the pivot. When the wheel sits at -i * 120deg the
+       panel lands upright under the window, with a little bleed so the edges never show at rest. */
+    .slot { position: absolute; inset: 0; transform: rotate(calc(var(--i) * 120deg)); }
+    .panel {
+      /* Bleed is tiny on the sides and top: any more and a panel's corner would cross into its neighbour's
+         120deg and peek into the window. The bottom has room to spare. */
+      --b: calc(var(--S) * .006);
+      --bb: calc(var(--S) * .018);
+      position: absolute;
+      left: calc(var(--R) - var(--ww) / 2 - var(--b));
+      top: calc(var(--R) + var(--wt) - var(--b));
+      width: calc(var(--ww) + var(--b) * 2);
+      height: calc(var(--wh) + var(--b) + var(--bb));
+      padding: var(--b) calc(var(--b) + 6px) var(--bb);
+      background: var(--tone);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center;
+      gap: calc(var(--S) * .006);
+    }
+    .panel::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: var(--tex-panel, none) 0 0 / 240px 240px;
+      mix-blend-mode: multiply;
+    }
+    .panel__eyebrow {
+      font-size: clamp(9.5px, calc(var(--S) * .019), 11.5px);
+      font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    }
+    .panel__company {
+      font-family: var(--font-accent);
+      font-size: clamp(15px, calc(var(--S) * .047), 27px);
+      line-height: 1.2;
+      margin-top: calc(var(--S) * .006);
+      white-space: nowrap;
+    }
+    .panel__meta {
+      font-size: clamp(10.5px, calc(var(--S) * .022), 13px);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .panel__role::after { content: " · "; }
+    .card.is-small .panel__role { display: none; }   /* role drops on small cards; years stay */
+
+    /* The sleeve: one SVG path, card minus window minus notch. Only the paper itself catches the pointer,
+       so drags that start in the window or the notch fall through to the wheel underneath. */
+    .sleeve {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      filter: drop-shadow(0 1.5px 1.5px rgba(60, 45, 20, .22)) drop-shadow(0 10px 24px rgba(60, 45, 20, .12));
+    }
+    .sleeve__paper { fill: var(--sleeve); pointer-events: visiblePainted; filter: url(#sleeve-stock); }
+
+    /* Printing on the sleeve */
+    .print { position: absolute; left: 0; right: 0; pointer-events: none; text-align: center; }
+    .print--title {
+      top: 0; height: calc(var(--py) - var(--S) * .06);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: calc(var(--S) * .05) calc(var(--S) * .09) 0;
+      gap: calc(var(--S) * .018);
+    }
+    .hero__title {
+      margin: 0;
+      font-family: var(--font-accent); font-weight: 400;
+      font-size: clamp(26px, calc(var(--S) * .084), 48px);
+      line-height: 1.1;
+      letter-spacing: -.005em;
+    }
+    .hero__subtitle {
+      margin: 0;
+      max-width: 30ch;
+      font-size: clamp(13px, calc(var(--S) * .029), 16.5px);
+      line-height: 1.45;
+      color: var(--ink-soft);
+      text-wrap: balance;
+    }
+
+    /* The eyelet the wheel turns on */
+    .eyelet {
+      position: absolute; pointer-events: none;
+      --d: calc(var(--S) * .036);
+      left: calc(var(--px) - var(--d) / 2); top: calc(var(--py) - var(--d) / 2);
+      width: var(--d); height: var(--d); border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 50%, #6E5524 0 22%, transparent 24%),
+        radial-gradient(circle at 36% 30%, #F6E7B8 0%, #D2B06A 42%, #9C7A3A 78%, #7E6230 100%);
+      box-shadow: 0 1px 1.5px rgba(60, 45, 20, .35), inset 0 -1px 1px rgba(60, 40, 10, .25);
+    }
+
+    /* The thumb notch doubles as the keyboard control. It covers the inner half of the notch. */
+    .thumb {
+      position: absolute;
+      left: calc(var(--S) - var(--nr)); top: calc(var(--py) - var(--nr));
+      width: calc(var(--nr) + 12px); height: calc(var(--nr) * 2);
+      border-radius: var(--nr) 0 0 var(--nr);
+      margin: 0; padding: 0; border: 0; background: transparent;
+      cursor: grab;
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .thumb:focus { outline: none; }
+    .thumb:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    /* Hint under the card */
+    .hint {
+      margin: 0;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 500; color: var(--ink-soft);
+      transition: opacity .4s ease;
+    }
+    .hint svg { width: 16px; height: 16px; }
+    .hint.is-gone { opacity: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .hint { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="card" id="card">
+      <!-- The wheel (inside the sleeve) -->
+      <div class="wheel-wrap" aria-hidden="true">
+        <div class="wheel" id="wheel">
+          <div class="wheel__rim"></div>
+          <div class="wheel__ring"></div>
+          <div class="slot" style="--i:0; --tone: var(--card-green)">
+            <div class="panel">
+              <span class="panel__eyebrow">Currently at</span>
+              <span class="panel__company">User Interviews</span>
+              <span class="panel__meta"><span class="panel__role">Lead Product Designer</span>2021 — Now</span>
+            </div>
+          </div>
+          <div class="slot" style="--i:1; --tone: var(--card-tan)">
+            <div class="panel">
+              <span class="panel__eyebrow">Previously at</span>
+              <span class="panel__company">AstraZeneca</span>
+              <span class="panel__meta"><span class="panel__role">Product Designer</span>2020 — 2021</span>
+            </div>
+          </div>
+          <div class="slot" style="--i:2; --tone: var(--card-blue)">
+            <div class="panel">
+              <span class="panel__eyebrow">Previously at</span>
+              <span class="panel__company">Jago Coffee</span>
+              <span class="panel__meta"><span class="panel__role">Product Design Consultant</span>2020 — 2021</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- The sleeve (front card with the die-cuts) -->
+      <svg class="sleeve" id="sleeve" aria-hidden="true" focusable="false">
+        <defs>
+          <!-- Sleeve stock: a soft cotton card. A faint tooth lit from the top left, a little cloudy
+               formation, and a sparse scatter of pale fibres. -->
+          <filter id="sleeve-stock" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="4" seed="7" result="tooth" />
+            <feDiffuseLighting in="tooth" surfaceScale="1.3" diffuseConstant="1" lighting-color="#fff" result="relief">
+              <feDistantLight azimuth="225" elevation="60" />
+            </feDiffuseLighting>
+            <feComponentTransfer in="relief" result="soft">
+              <feFuncR type="linear" slope=".07" intercept=".95" /><feFuncG type="linear" slope=".07" intercept=".95" /><feFuncB type="linear" slope=".07" intercept=".95" />
+            </feComponentTransfer>
+            <feBlend in="SourceGraphic" in2="soft" mode="multiply" result="toothed" />
+
+            <feTurbulence type="fractalNoise" baseFrequency=".016" numOctaves="3" seed="21" result="cloud" />
+            <feColorMatrix in="cloud" values="0 0 0 0 .7  0 0 0 0 .6  0 0 0 0 .38  .1 0 0 0 -.04" result="mottle" />
+
+            <feTurbulence type="fractalNoise" baseFrequency=".08" numOctaves="2" seed="33" result="spots" />
+            <feColorMatrix in="spots" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  10 0 0 0 -7.4" result="spotMask" />
+            <feTurbulence type="turbulence" baseFrequency=".07" numOctaves="1" seed="12" result="v2" />
+            <feColorMatrix in="v2" values="0 0 0 0 1  0 0 0 0 .99  0 0 0 0 .93  -14 0 0 0 .3" result="fibLightAll" />
+            <feComposite in="fibLightAll" in2="spotMask" operator="in" result="fibLight" />
+
+            <feMerge result="paper">
+              <feMergeNode in="toothed" /><feMergeNode in="mottle" /><feMergeNode in="fibLight" />
+            </feMerge>
+            <feComposite in="paper" in2="SourceAlpha" operator="in" />
+          </filter>
+        </defs>
+        <path class="sleeve__paper" id="sleeve-paper" fill-rule="evenodd" />
+      </svg>
+
+      <div class="print print--title">
+        <h1 class="hero__title">Hi, I’m Nathalia</h1>
+        <p class="hero__subtitle">Product designer with 6+ years of experience designing end to end</p>
+      </div>
+      <div class="eyelet" aria-hidden="true"></div>
+
+      <button class="thumb" id="thumb" type="button" aria-describedby="now-showing">
+        <span class="sr-only">Turn the wheel to the next job</span>
+      </button>
+    </div>
+
+    <p class="hint" id="hint" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4.5h-4.5"/></svg>
+      Turn the wheel
+    </p>
+
+    <h2 class="sr-only">Experience</h2>
+    <ul class="sr-only">
+      <li>Currently Lead Product Designer at User Interviews, 2021 to now</li>
+      <li>Previously Product Designer at AstraZeneca, 2020 to 2021</li>
+      <li>Previously Product Design Consultant at Jago Coffee, 2020 to 2021</li>
+    </ul>
+    <p class="sr-only" id="now-showing" aria-live="polite"></p>
+  </header>
+
+  <script>
+    (() => {
+      const JOBS = [
+        "Currently at User Interviews, 2021 to now",
+        "Previously at AstraZeneca, 2020 to 2021",
+        "Previously at Jago Coffee, 2020 to 2021",
+      ];
+      const STEP = 360 / JOBS.length;
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+
+      /* ---------- Paper stocks for the HTML layers ---------- */
+      const tile = (size, body) => `url("data:image/svg+xml,${encodeURIComponent(
+        `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'><filter id='f' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'>${body}</filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`
+      )}")`;
+      // Printed panels: smooth coated stock, just a little ink mottle and a fine grain
+      const panelTex = tile(240, `
+        <feTurbulence type='fractalNoise' baseFrequency='.02' numOctaves='3' seed='5' stitchTiles='stitch' result='m'/>
+        <feColorMatrix in='m' values='.05 0 0 0 .965  .05 0 0 0 .965  .05 0 0 0 .965  0 0 0 0 1' result='mg'/>
+        <feTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' seed='8' stitchTiles='stitch' result='g'/>
+        <feColorMatrix in='g' values='.06 0 0 0 .97  .06 0 0 0 .97  .06 0 0 0 .97  0 0 0 0 1' result='gg'/>
+        <feBlend in='mg' in2='gg' mode='multiply'/>`);
+      document.documentElement.style.setProperty("--tex-panel", panelTex);
+
+      const card = document.getElementById("card");
+      const wheel = document.getElementById("wheel");
+      const thumb = document.getElementById("thumb");
+      const hint = document.getElementById("hint");
+      const live = document.getElementById("now-showing");
+      const paper = document.getElementById("sleeve-paper");
+      const sleeve = document.getElementById("sleeve");
+
+      /* ---------- Geometry ---------- */
+      let G = null;
+      function layout() {
+        const S = card.clientWidth, H = card.clientHeight;
+        G = { S, H, px: S * .5, py: H - S * .51, R: S * .47, nr: S * .12, ww: S * .48, wt: S * .15, wh: S * .22 };
+        const set = (k, v) => card.style.setProperty(k, v.toFixed(2) + "px");
+        set("--S", S); set("--px", G.px); set("--py", G.py); set("--R", G.R);
+        card.classList.toggle("is-small", S < 430);
+        set("--nr", G.nr); set("--ww", G.ww); set("--wt", G.wt); set("--wh", G.wh);
+
+        const { px, py, nr, ww, wt, wh } = G, cr = 5;
+        const outer =
+          `M${cr},0 H${S - cr} A${cr},${cr} 0 0 1 ${S},${cr} V${py - nr} ` +
+          `A${nr},${nr} 0 0 0 ${S},${py + nr} V${H - cr} A${cr},${cr} 0 0 1 ${S - cr},${H} ` +
+          `H${cr} A${cr},${cr} 0 0 1 0,${H - cr} V${cr} A${cr},${cr} 0 0 1 ${cr},0 Z`;
+        const x0 = px - ww / 2, y0 = py + wt;
+        const hole = `M${x0},${y0} h${ww} v${wh} h${-ww} Z`;
+        const d = outer + " " + hole;
+        sleeve.setAttribute("viewBox", `0 0 ${S} ${H}`);
+        paper.setAttribute("d", d);
+      }
+      new ResizeObserver(layout).observe(card);
+      layout();
+
+      /* ---------- Rotation state + spring ---------- */
+      let theta = 0;        // degrees, unbounded
+      let vel = 0;          // deg/s
+      let target = 0;
+      let raf = 0, last = 0;
+      let shown = -1;
+
+      const render = () => wheel.style.setProperty("--theta", theta.toFixed(3) + "deg");
+      const indexAt = (t) => ((Math.round(-t / STEP) % JOBS.length) + JOBS.length) % JOBS.length;
+      function announce(t) {
+        const i = indexAt(t);
+        if (i === shown) return;
+        shown = i;
+        live.textContent = JOBS[i];
+      }
+
+      function tick(now) {
+        const dt = Math.min(.032, (now - last) / 1000 || .016);
+        last = now;
+        const k = 190, c = 2 * Math.sqrt(k) * .68;   // a touch underdamped: it settles into the detent
+        const acc = -k * (theta - target) - c * vel;
+        vel += acc * dt;
+        theta += vel * dt;
+        if (Math.abs(theta - target) < .03 && Math.abs(vel) < .6) {
+          theta = target; vel = 0; render(); raf = 0; return;
+        }
+        render();
+        raf = requestAnimationFrame(tick);
+      }
+      function settle(to, v = vel) {
+        target = to; vel = v;
+        announce(to);
+        if (reduce.matches) { theta = to; vel = 0; render(); return; }
+        if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+      }
+      function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; vel = 0; }
+
+      const nearest = (t) => Math.round(t / STEP) * STEP;
+      // Next job comes in from the right: the wheel turns counter-clockwise, the rim in the notch moves up.
+      const step = (dir) => { dismissHint(); settle(nearest(target) - dir * STEP, vel); };
+
+      /* ---------- Dragging ---------- */
+      let drag = null;
+      const angleOf = (e) => {
+        const r = card.getBoundingClientRect();
+        return Math.atan2(e.clientY - (r.top + G.py), e.clientX - (r.left + G.px)) * 180 / Math.PI;
+      };
+
+      function down(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        stop();
+        drag = { id: e.pointerId, a: angleOf(e), x: e.clientX, y: e.clientY, moved: false,
+                 samples: [{ t: performance.now(), th: theta }], detent: Math.round(theta / STEP) };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        card.classList.add("is-dragging");
+      }
+      function move(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) { drag.moved = true; dismissHint(); }
+        if (!drag.moved) return;
+        const a = angleOf(e);
+        let d = a - drag.a;
+        if (d > 180) d -= 360; else if (d < -180) d += 360;
+        drag.a = a;
+        theta += d; target = theta;
+        render();
+        const now = performance.now();
+        drag.samples.push({ t: now, th: theta });
+        while (drag.samples.length > 2 && now - drag.samples[0].t > 90) drag.samples.shift();
+        const det = Math.round(theta / STEP);
+        if (det !== drag.detent) { drag.detent = det; navigator.vibrate?.(6); }
+      }
+      function up(e) {
+        if (!drag || e.pointerId !== drag.id) return;
+        const d = drag; drag = null;
+        card.classList.remove("is-dragging");
+        if (!d.moved) { step(1); return; }   // a tap turns it one notch
+        const s0 = d.samples[0], s1 = d.samples[d.samples.length - 1];
+        const dt = Math.max(16, s1.t - s0.t);
+        let v = (s1.th - s0.th) / dt * 1000;
+        if (performance.now() - s1.t > 120) v = 0;           // held still before letting go
+        v = Math.max(-1400, Math.min(1400, v));
+        const base = nearest(theta);
+        let to = nearest(theta + v * .16);
+        to = Math.max(base - 2 * STEP, Math.min(base + 2 * STEP, to));
+        settle(to, v);
+      }
+      for (const el of [wheel, thumb]) {
+        el.addEventListener("pointerdown", down);
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+        el.addEventListener("pointercancel", up);
+      }
+
+      /* ---------- Keyboard ---------- */
+      thumb.addEventListener("click", (e) => { if (e.detail === 0) step(1); });   // Enter / Space
+      thumb.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowRight") { e.preventDefault(); step(1); }
+        else if (e.key === "ArrowDown" || e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+      });
+
+      /* ---------- Hint: a little nudge so it reads as a wheel ---------- */
+      let touched = false, nudgeTimer = 0;
+      function dismissHint() {
+        if (touched) return;
+        touched = true;
+        clearTimeout(nudgeTimer);
+        hint.classList.add("is-gone");
+      }
+      function nudge() {
+        if (touched || reduce.matches) return;
+        settle(target, -260);
+      }
+      announce(0);
+      render();
+      const start = () => {
+        nudgeTimer = setTimeout(() => { nudge(); nudgeTimer = setTimeout(nudge, 5200); }, 900);
+      };
+      (document.fonts?.ready ?? Promise.resolve()).then(start);
+    })();
+  </script>
+</body>
+</html>
