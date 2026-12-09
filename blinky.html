@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blinky — a cursor that walks</title>
+  <meta name="description" content="A text cursor that walks as you type, runs when you type fast, and gets dragged back when you delete." />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    /* IDEA: the blinking bar after your text is a little person. Type and it walks along behind your words,
+       faster the faster you type, breaking into a run. One backspace and it hops back a step; keep backspacing
+       and something behind it hauls it back on a rope. Stop and it stands up straight and goes back to being an
+       ordinary blinking cursor. Leave it alone and it finds something to do, depending on the paper.
+       LOOK: white paper (lined, grid, dot grid or unlined), the words in dark ink, and four characters to pick from. */
+    /* Allo, by Josh Puckett (SIL Open Font License 1.1, https://allo.joshpuckett.me): its "friendly" cut, a variable
+       weight with the roundness set halfway, for the words you type and the wpm. Pinned to a version. */
+    @font-face {
+      font-family: "Allo";
+      src: url("https://cdn.jsdelivr.net/npm/allo-font@1.2.4/fonts/webfonts/AlloVariableFriendly.woff2") format("woff2");
+      font-weight: 100 900; font-style: normal; font-display: swap;
+    }
+    :root {
+      --bg: #FFFEFC;   /* white paper */
+      --ink: #2A2622;
+      --walker: #E36E17;
+      --rule: color-mix(in oklab, var(--ink) 13%, transparent);
+      --rule-soft: color-mix(in oklab, var(--ink) 8%, transparent);
+      --dot: color-mix(in oklab, var(--ink) 26%, transparent);
+      --font-allo: "Allo", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      --fs: clamp(26px, 3.6vw, 44px);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    /* Paper texture, under everything (z-index -1 puts it above the page colour but below all content), multiplied
+       so it only ever darkens: a fine grain (::before), then soft mottling and faint fibres (::after) */
+    body::before, body::after {
+      content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      mix-blend-mode: multiply;
+    }
+    body::before {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45  0 0 0 0 .42  0 0 0 0 .38  0 0 0 -.9 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+      opacity: .11;
+    }
+    body::after {
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005 .008' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .44  0 0 0 -1.2 .75'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03 .45' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5  0 0 0 0 .46  0 0 0 0 .4  0 0 0 -1.4 .7'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+      background-size: 600px 600px, 180px 180px;
+      opacity: .05;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      display: flex; flex-direction: column;
+      overflow: hidden;
+      height: 100dvh;
+    }
+    .top {
+      position: relative; z-index: 2;
+      padding: 32px 40px 0;
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 14px; font-weight: 500;
+    }
+    .top a { color: inherit; text-decoration: none; text-underline-offset: 3px; }
+    .top a:hover { text-decoration: underline; }
+    .top a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+
+    /* The page: a textarea you type into, with the walker drawn on a canvas over it */
+    .stage {
+      flex: 1; min-height: 0;
+      display: flex; justify-content: center;
+      padding: 80px 40px 0;
+      /* The walker's canvas reaches past the page (for the rope and jumps); clip it here so it can't make
+         the whole page scroll sideways when focus moves */
+      overflow: clip;
+    }
+    .page { position: relative; width: min(860px, 100%); height: 100%; }
+    .page textarea {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      margin: 0; border: 0; border-radius: 0; outline: none; resize: none;
+      padding: .35em .25em 1.5em;
+      font-family: var(--font-allo); font-weight: 500;
+      font-size: var(--fs); line-height: 1.75; letter-spacing: -0.01em;
+      color: var(--ink);
+      caret-color: transparent;            /* the walker is the caret */
+      overflow-y: auto; scrollbar-width: none;
+      /* The paper's pattern (see PAPER below), placed by script (--rule-y) so the words and the walker's feet sit on it */
+      --line: calc(var(--fs) * 1.75);
+      --sq: calc(var(--line) / 2);         /* grid squares: two to a line, so every other row is a baseline */
+      background-color: transparent;
+      background-attachment: local;
+    }
+
+    /* ---------- Paper ---------- */
+    [data-paper="lined"] .page textarea {
+      background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--rule) 0);
+      background-size: 100% var(--line);
+      background-position: 0 var(--rule-y, 0px);
+    }
+    [data-paper="grid"] .page textarea {
+      background-image:
+        linear-gradient(to bottom, transparent calc(100% - 1px), var(--rule-soft) 0),
+        linear-gradient(to right, transparent calc(100% - 1px), var(--rule-soft) 0);
+      background-size: 100% var(--sq), var(--sq) 100%;
+      background-position: 0 var(--rule-y, 0px), 0 0;
+    }
+    [data-paper="dots"] .page textarea {
+      background-image: radial-gradient(circle at center, var(--dot) 1.4px, transparent 1.9px);
+      background-size: var(--sq) var(--sq);
+      background-position: calc(var(--sq) / -2) calc(var(--rule-y, 0px) - .5px - var(--sq) / 2);
+    }
+    [data-paper="plain"] .page textarea { background-image: none; }
+    .page textarea::-webkit-scrollbar { display: none; }
+    .page textarea::placeholder { color: color-mix(in oklab, var(--ink) 64%, transparent); opacity: 1; }   /* 4.5:1 */
+    .page textarea::selection { background: color-mix(in oklab, var(--walker) 28%, transparent); }
+    /* The canvas reaches past the page so the rope can trail off the left edge */
+    .page canvas {
+      position: absolute; pointer-events: none;
+      left: -80px; top: -60px; width: calc(100% + 160px); height: calc(100% + 120px);
+    }
+    /* Hidden twin of the textarea, used to find where the caret is */
+    .mirror {
+      position: absolute; left: 0; top: 0; visibility: hidden; pointer-events: none;
+      white-space: pre-wrap; overflow-wrap: break-word; word-break: normal;
+    }
+
+    /* Readout: how fast you're going */
+    .readout {
+      grid-area: wpm;
+      text-align: center;
+      pointer-events: none;
+    }
+    .readout__value {
+      font-family: var(--font-allo); font-weight: 600;
+      font-size: clamp(40px, 5vw, 64px); line-height: .9; letter-spacing: -0.05em;
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    /* The unit goes under the number, small and quiet */
+    .readout__value small {
+      display: block; margin-top: .32em;
+      font-size: 12px; font-weight: 500; line-height: 1; letter-spacing: .08em; text-transform: uppercase;
+      color: color-mix(in oklab, var(--ink) 66%, transparent);   /* 4.5:1, small text */
+    }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+    /* ---------- Under the page: who walks, how fast, and on what paper ---------- */
+    .controls {
+      position: relative; z-index: 2;
+      /* As wide as the paper (the page's width, less the stage's side padding): characters flush with its
+         left edge, papers with its right, and the wpm centred between (equal side columns keep it centred) */
+      width: min(860px, calc(100% - 80px)); margin: 0 auto;
+      display: grid; grid-template-columns: 1fr auto 1fr; grid-template-areas: "cast wpm papers";
+      align-items: center; gap: 20px;
+      padding: 18px 0 128px;
+    }
+    .cast { grid-area: cast; justify-self: start; display: flex; gap: 10px; padding: 4px; margin-left: -4px; }
+    /* Each one is a close-up of the character's face: the square is its head, in its colour, with its eyes */
+    .cast button {
+      width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px;
+      overflow: hidden; background: transparent; cursor: pointer;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .cast button canvas { display: block; width: 100%; height: 100%; pointer-events: none; }
+    .cast button:hover { transform: scale(1.05); }
+    .cast button:active { transform: scale(.94); }
+    .cast button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+    .cast button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+    /* Paper picker: four tiny sheets */
+    .papers { grid-area: papers; justify-self: end; display: flex; gap: 10px; padding: 4px; margin-right: -4px; }
+    .papers button {
+      width: 48px; height: 48px; padding: 0; border: 0; border-radius: 14px;
+      display: grid; place-items: center;
+      background: transparent; cursor: pointer;
+      transition: background-color .2s, transform .2s, box-shadow .2s;
+    }
+    .papers button:hover i { background-color: color-mix(in oklab, var(--ink) 6%, var(--bg)); }
+    .papers button:active { transform: scale(.94); }
+    .papers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--ink); }
+    .papers button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+    /* Each button is the sheet itself: its pattern fills the whole square */
+    .papers i {
+      width: 100%; height: 100%; border-radius: inherit;
+      background-color: var(--bg);
+      box-shadow: 0 0 0 1px color-mix(in oklab, var(--ink) 55%, transparent);   /* the sheet's edge: 3:1; its pattern is lighter */
+    }
+    .papers [data-paper="lined"] i {
+      background-image: linear-gradient(to bottom, transparent 9px, color-mix(in oklab, var(--ink) 16%, transparent) 0);
+      background-size: 100% 10px; background-position: 0 -2px;
+    }
+    .papers [data-paper="grid"] i {
+      background-image:
+        linear-gradient(to bottom, transparent 7px, color-mix(in oklab, var(--ink) 14%, transparent) 0),
+        linear-gradient(to right, transparent 7px, color-mix(in oklab, var(--ink) 14%, transparent) 0);
+      background-size: 100% 8px, 8px 100%; background-position: 0 -1px, -1px 0;
+    }
+    .papers [data-paper="dots"] i {
+      background-image: radial-gradient(circle, color-mix(in oklab, var(--ink) 24%, transparent) 1.1px, transparent 1.6px);
+      background-size: 8px 8px; background-position: 0 0;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .cast button, .papers button { transition: none; }
+      .cast button:hover, .cast button:active, .papers button:active { transform: none; }
+    }
+
+    @media (max-width: 720px) {
+      /* On phones there isn't room for one row: the cast, then the papers, then the wpm, each centred */
+      .controls {
+        width: calc(100% - 40px);
+        grid-template-columns: 1fr; grid-template-areas: "cast" "papers" "wpm";
+        justify-items: center; gap: 8px; padding: 12px 0 44px;
+      }
+      .cast, .papers { justify-self: center; }
+      .cast { gap: 8px; margin-left: 0; }
+      .readout { padding-top: 6px; }
+      .papers { gap: 8px; margin-right: 0; }
+      .papers button { width: 44px; height: 44px; }
+      .cast button { width: 44px; height: 44px; }
+      .top { padding: 24px 24px 0; }
+      .stage { padding: 40px 20px 0; }
+    }
+  </style>
+  <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
+</head>
+<body data-paper="lined">
+  <nav class="top">
+    <a href="/">← Home</a>
+    <span>Blinky</span>
+  </nav>
+
+  <main class="stage">
+    <h1 class="sr-only">Blinky: a cursor that walks</h1>
+    <div class="page" id="page">
+      <textarea id="text" spellcheck="false" autocomplete="off" autocapitalize="sentences"
+                placeholder="Start typing…" aria-label="Type here"></textarea>
+      <canvas id="walker" aria-hidden="true"></canvas>
+    </div>
+  </main>
+
+  <div class="controls">
+    <div class="cast" id="cast" role="group" aria-label="Who walks"></div>
+    <div class="readout" aria-hidden="true">
+      <p class="readout__value"><span id="wpm">0</span><small>wpm</small></p>
+    </div>
+    <div class="papers" id="papers" role="group" aria-label="Paper">
+      <button type="button" data-paper="lined" aria-label="Lined" title="Lined"><i></i></button>
+      <button type="button" data-paper="grid" aria-label="Grid" title="Grid"><i></i></button>
+      <button type="button" data-paper="dots" aria-label="Dot grid" title="Dot grid"><i></i></button>
+      <button type="button" data-paper="plain" aria-label="Unlined" title="Unlined"><i></i></button>
+    </div>
+  </div>
+
+<script>
+const ta = document.getElementById('text');
+const page = document.getElementById('page');
+const cv = document.getElementById('walker');
+const ctx = cv.getContext('2d');
+const wpmEl = document.getElementById('wpm');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (cur, to, k, dt) => cur + (to - cur) * (1 - Math.exp(-k * dt));
+const FOLD_AFTER = 400;   // ms after it stops before the legs fold away and it blinks again
+const SIT_AFTER = 5000;   // ms parked before it gives up waiting and sits down on the line
+const CANVAS_PAD_X = 80, CANVAS_PAD_Y = 60;   // how far the canvas reaches past the page (see CSS)
+const LEAN_TILT = 0.26;   // how far back it tips when leaning on a grid line (radians)
+
+/* ============================================================
+   WHERE THE CARET IS
+   A hidden copy of the textarea gets the text up to the caret, then an empty span (which doesn't add a
+   line-break opportunity the way a marker character would), then the rest of the text so lines wrap the same.
+   The span's position is the caret's. Its top is the top of the text on that line; add the font's ascent
+   to get the baseline, which is where the walker stands.
+   ============================================================ */
+const mirror = document.createElement('div');
+mirror.className = 'mirror';
+mirror.setAttribute('aria-hidden', 'true');
+page.appendChild(mirror);
+let fs = 40, ascent = 30, dpr = 1, lineH = 70;
+
+function measure() {
+  const cs = getComputedStyle(ta);
+  for (const p of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing',
+                   'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'tabSize', 'textTransform']) {
+    mirror.style[p] = cs[p];
+  }
+  mirror.style.width = ta.clientWidth + 'px';
+  fs = parseFloat(cs.fontSize);
+  const lh = parseFloat(cs.lineHeight);
+  lineH = lh;
+  const padTop = parseFloat(cs.paddingTop);
+
+  // Ascent: from the top of an empty span to the baseline (a zero-height inline-block sits on it)
+  mirror.innerHTML = '<span></span>x<i style="display:inline-block;width:0;height:0;vertical-align:baseline"></i>';
+  const top = mirror.firstChild.offsetTop, base = mirror.lastChild.offsetTop;
+  ascent = base - top;
+
+  // Rules a hair under the baseline, one per line
+  const lineBase = base - padTop;
+  ta.style.setProperty('--rule-y', (padTop + lineBase + fs * 0.12 - lh + 1) + 'px');
+
+  dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(cv.clientWidth * dpr);
+  cv.height = Math.round(cv.clientHeight * dpr);
+  locate();
+  // The text reflowed (resize, font load): put it straight where the caret now is, no jumping or walking over
+  S.x = target.x; S.y = target.y; S.line = target.line; S.jump = null;
+}
+
+const target = { x: 0, y: 0, line: 0 };
+function locate() {
+  const v = ta.value;
+  const i = ta.selectionDirection === 'backward' ? ta.selectionStart : ta.selectionEnd;
+  const before = v.slice(0, i), after = v.slice(i);
+  mirror.textContent = before;
+  const mark = document.createElement('span');
+  mirror.appendChild(mark);
+  // On a line with no text at all (an empty page, or a blank line), an empty span sits higher than it does
+  // among letters, so give that line a zero-width space to settle it at the same height as a line of text
+  const blankLine = (before === '' || before.endsWith('\n')) && (after === '' || after.startsWith('\n'));
+  mirror.appendChild(document.createTextNode((blankLine ? '\u200b' : '') + after));
+  target.x = mark.offsetLeft;
+  target.line = mark.offsetTop;                 // which line it's on (in the unscrolled text)
+  target.y = mark.offsetTop + ascent - ta.scrollTop;
+}
+
+/* ============================================================
+   WHAT YOU'RE DOING
+   Typing speed is a running average of the gaps between keystrokes (characters per second).
+   One backspace on its own: a small hop back to the new caret, still facing forward.
+   Backspacing again soon after, holding it, or deleting a word or selection: a short "pulled" spell, dragged back
+   by the rope; holding backspace keeps it going.
+   ============================================================ */
+const S = {
+  x: 0, y: 0, line: 0, vx: 0, face: 1,
+  cps: 0, keepGoing: 250, lastInsert: -1e9, lastDelete: -1e9, lastActive: -1e9, lastMove: -1e9,
+  legs: 0,      // 0: a plain bar, 1: legs and arms out
+  gait: 0,      // how much it's striding (0: standing still)
+  pull: 0,      // how much it's being dragged
+  yank: 0,      // a stronger tug for deleting a whole word or selection
+  phase: 0,     // the stride cycle
+  pop: 1,       // 0 → 1 after it lands from a jump (the squash)
+  air: 0,       // how much it's in its jumping pose
+  jump: null,   // a jump in progress: { x0, y0, t, dur, h, x1?, back? } (y in unscrolled text coordinates;
+                //   x1: a fixed landing spot instead of the caret; back: a single backspace's little hop)
+  sit: 0,       // 0 → 1 as it sits down on the line, facing you, legs dangling
+  wall: 0,      // 0 → 1 as it leans back on a grid line, arms crossed
+  dance: 0,     // 0 → 1 as it turns into an inflatable tube dancer
+  lastUser: -1e9,   // the last time you did anything (typed, clicked, pressed a key, picked something)
+  rest: null,   // what it's doing while left alone: 'sit', 'wall' or 'dance'
+  restX: null,  // where it went to do it (the grid line it hopped over to), or null to stay by the caret
+  wallX: 0,     // the grid line it's leaning on
+  prevDelete: -1e9, // the last backspace, to tell one on its own from a run
+  hopBack: false,   // a single backspace waiting to become a hop back (started in LOOP)
+  repeatKey: false, // backspace is being held down (the key is repeating)
+};
+const poke = () => { S.lastUser = performance.now(); };
+let prevLen = 0;
+const dust = [];
+
+ta.addEventListener('input', (e) => {
+  const now = performance.now();
+  const type = e.inputType || '';
+  const len = ta.value.length, d = len - prevLen;
+  prevLen = len;
+  if (type === 'deleteContentForward' || type === 'deleteWordForward') {
+    // Deleting ahead of the caret: it doesn't move, nothing to do
+  } else if (type.startsWith('delete') || d < 0) {
+    const alone = d === -1 && !S.repeatKey && now - S.prevDelete > 600 && now - S.lastDelete > 240;
+    S.prevDelete = now;
+    if (alone) S.hopBack = true;                 // just the one: a little hop back
+    else {
+      S.lastDelete = now;                        // a run, a held key, or a bigger delete: the rope
+      S.yank = Math.max(S.yank, clamp((-d - 1) / 6));
+    }
+  } else if (type === 'insertLineBreak' || type === 'insertParagraph' || (d === 1 && ta.value[ta.selectionEnd - 1] === '\n')) {
+    // Enter: it jumps to the next line and stays put there (see LOOP), so this isn't a step
+    S.lastInsert = -1e9;
+  } else if (d > 0) {
+    const gap = now - S.lastInsert;
+    if (gap < 1500) {
+      const inst = Math.min(20, 1000 / Math.max(gap, 40)) * Math.min(d, 2);   // a paste counts as a quick burst, not a world record
+      S.cps = S.cps === 0 ? inst * 0.7 : S.cps + (inst - S.cps) * 0.3;
+    } else {
+      S.cps = Math.max(S.cps, 1.2);       // the first key after a pause: a gentle start
+    }
+    S.lastInsert = now;
+    // Keep striding until about when your next key would land, judged from the gap you just left, and never
+    // long: one letter on its own is one quick step, not a stroll. (Measured now: S.cps decays once you stop,
+    // and reading it later would stretch the window and set it walking again.)
+    S.keepGoing = gap < 1500 ? clamp(gap * 1.1, 160, 420) : 160;
+  }
+  S.lastActive = now;
+  poke();
+  locate();
+});
+document.addEventListener('selectionchange', () => { if (document.activeElement === ta) locate(); });
+ta.addEventListener('keyup', locate);
+ta.addEventListener('click', locate);
+ta.addEventListener('scroll', locate);
+ta.addEventListener('focus', () => { S.lastActive = performance.now(); poke(); locate(); });
+ta.addEventListener('keydown', (e) => { poke(); if (e.key === 'Backspace') S.repeatKey = e.repeat; });
+ta.addEventListener('pointerdown', poke);
+window.addEventListener('resize', measure);
+if (window.ResizeObserver) new ResizeObserver(measure).observe(ta);
+
+/* ============================================================
+   LOOP
+   ============================================================ */
+let prevT = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - prevT) / 1000);
+  prevT = now;
+
+  const typing = now - S.lastInsert < S.keepGoing;
+  const pulling = now - S.lastDelete < 240;
+  if (!typing) S.cps *= Math.exp(-dt * 2.5);
+  if (S.cps < 0.05) S.cps = 0;
+  if (!pulling) S.yank = ease(S.yank, 0, 6, dt);
+
+  // Chase the caret. A different line (Enter, a wrap, clicking or arrowing to another line): jump there.
+  if (target.line !== S.line) {
+    S.line = target.line;
+    if (reduceMotion) { S.x = target.x; S.y = target.y; S.jump = null; }
+    else {
+      // From wherever it is now (even mid-jump) to the new caret. Yanked back up a line by the rope: lower and quicker.
+      const dist = Math.hypot(target.x - S.x, target.y - S.y);
+      S.jump = pulling
+        ? { x0: S.x, y0: S.y + ta.scrollTop, t: 0, dur: 0.22, h: fs * 0.3 }
+        : { x0: S.x, y0: S.y + ta.scrollTop, t: 0, dur: clamp(0.3 + dist / 2400, 0.3, 0.55), h: fs * 0.8 + Math.abs(target.y - S.y) * 0.55 };
+    }
+    S.vx = 0;
+    S.hopBack = false;
+  }
+  if (S.hopBack) {
+    // One backspace: a small, quick hop back, still facing your words, and a soft landing (no dust)
+    S.hopBack = false;
+    if (!reduceMotion && !S.jump && !pulling) S.jump = { x0: S.x, y0: S.y + ta.scrollTop, t: 0, dur: 0.2, h: fs * 0.16, back: true };
+  }
+  if (S.jump) {
+    // An arc from where it took off to the caret, which can keep moving (you keep typing on the new line) until it lands
+    const J = S.jump;
+    J.t += dt;
+    const p = clamp(J.t / J.dur);
+    const e = p < 0.5 ? 2 * p * p : 1 - 2 * (1 - p) * (1 - p);
+    const endX = J.x1 ?? target.x;
+    const x = J.x0 + (endX - J.x0) * e;
+    const yu = J.y0 + (target.y + ta.scrollTop - J.y0) * p - J.h * 4 * p * (1 - p);
+    if (!pulling) S.face = J.back ? 1 : endX >= J.x0 ? 1 : -1;
+    S.x = x; S.y = yu - ta.scrollTop;
+    S.lastActive = now;
+    if (p >= 1) {
+      S.jump = null; S.pop = 0;
+      if (now - S.lastInsert > 60) S.gait = 0;   // lands and stays put, unless you've already typed on the new line
+      if (!pulling) S.face = 1;                  // lands ready to walk on with your words
+      if (!J.back) for (let i = 0; i < 5; i++) puff(S.x + (i - 2) * fs * 0.06, S.y, (i - 2) * 45, -(15 + Math.random() * 25));
+    }
+  } else {
+    S.y = target.y;                                // scrolling moves it with the text
+    const k = reduceMotion ? 1e3 : pulling ? 16 + S.yank * 10 : 20;   // quick to catch up, so it never trails your words
+    const nx = ease(S.x, S.restX ?? target.x, k, dt);
+    S.vx = dt > 0 ? (nx - S.x) / dt : 0;
+    S.x = nx;
+  }
+  S.pop = ease(S.pop, 1, 9, dt);
+  const moving = Math.abs(S.vx) > 25;
+  if (moving) S.lastMove = now;
+  if (typing || pulling || moving) S.lastActive = Math.max(S.lastActive, now - 1);
+
+  // Which way it faces: forward while typing or being dragged, otherwise whichever way it's walking (arrow keys)
+  if (S.jump) { /* set by the jump */ }
+  else if (pulling || typing) S.face = 1;
+  else if (S.vx > 40) S.face = 1;
+  else if (S.vx < -40) S.face = -1;
+
+  // Pose blends
+  if (S.jump) S.legs = Math.max(S.legs, 0.6);    // legs out for the jump, even from a standing start
+  const idleFor = now - S.lastActive;
+  const awake = idleFor < FOLD_AFTER;
+  S.legs = ease(S.legs, awake ? 1 : 0, awake ? 16 : 12, dt);
+  const striding = typing || pulling || (now - S.lastMove < 120);
+  S.gait = ease(S.gait, striding ? 1 : 0, striding ? 10 : 18, dt);   // stops in about a step
+  S.pull = ease(S.pull, pulling ? 1 : 0, pulling ? 22 : 7, dt);
+  S.air = ease(S.air, S.jump ? (S.jump.back ? 0.45 : 1) : 0, S.jump ? 30 : 18, dt);   // a hop back barely tucks its legs
+  // Left alone a while, it finds something to do, depending on the paper (see REST); anything from you: back at once
+  // (Not on an empty page: there the cursor is at the start of "Start typing…", and every pose would land on it.
+  // Until you write something, it waits as a plain blinking cursor.)
+  const alone = now - S.lastUser > SIT_AFTER && !typing && !pulling && ta.value.length > 0;
+  updateRest(alone);
+  const settled = !S.jump && S.legs < 0.1;      // it folds back into a bar before taking up a pose
+  S.sit = ease(S.sit, S.rest === 'sit' && !S.jump ? 1 : 0, S.rest === 'sit' ? 5 : 28, dt);
+  S.wall = ease(S.wall, S.rest === 'wall' && settled ? 1 : 0, S.rest === 'wall' ? 5 : 28, dt);
+  S.dance = ease(S.dance, S.rest === 'dance' && settled ? 1 : 0, S.rest === 'dance' ? 4 : 28, dt);
+
+  // Stride rate (cycles a second): set by typing speed; at least fast enough to keep up when walking to a click
+  const speed = clamp(S.cps / 11);
+  let rate = typing ? 1.3 + speed * 3.4 : Math.min(5, Math.abs(S.vx) / (fs * 1.1));
+  rate = rate * (1 - S.pull) + 6.5 * S.pull;     // dragged: legs scrabbling
+  if (!reduceMotion) S.phase += rate * 2 * Math.PI * dt;
+
+  updateDust(dt);
+  if (!reduceMotion && S.pull > 0.5 && Math.random() < dt * 10) {
+    puff(S.x - S.face * fs * 0.05, S.y, -S.face * (25 + Math.random() * 35), -(10 + Math.random() * 20));
+  }
+
+  draw(now, speed);
+  drawCast(now);
+  updateReadout();
+  requestAnimationFrame(frame);
+}
+
+function puff(x, y, vx, vy) { dust.push({ x, y, vx, vy, life: 1, r: fs * (0.025 + Math.random() * 0.025) }); }
+function updateDust(dt) {
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const p = dust[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.vx *= Math.exp(-dt * 3);
+    p.r += fs * 0.08 * dt;
+    p.life -= dt * 2.2;
+    if (p.life <= 0) dust.splice(i, 1);
+  }
+}
+
+/* ============================================================
+   REST
+   What it does when you leave it alone for a while, depending on the paper:
+     lined, dot grid   sits on the line, legs dangling (lined paper has a line to sit on; the dots, a row of them)
+     grid              hops over to the nearest upright of the grid and leans back on it, arms folded
+     unlined           nothing to sit or lean on, so it inflates into a tube dancer and flails
+   ============================================================ */
+function updateRest(alone) {
+  let want = null;
+  if (alone) {
+    const paper = document.body.dataset.paper;
+    want = paper === 'grid' ? 'wall' : paper === 'plain' && !reduceMotion ? 'dance' : 'sit';
+  }
+  if (want === S.rest) return;
+  if (want === 'wall') {
+    const spot = wallSpot();
+    if (!spot) want = 'sit';                   // no upright to its right on this line: sit instead
+    else {
+      S.wallX = spot.wallX; S.restX = spot.x;
+      if (reduceMotion) S.x = spot.x;
+      else S.jump = { x0: S.x, y0: S.y + ta.scrollTop, t: 0, dur: 0.36, h: fs * 0.55, x1: spot.x };
+    }
+  }
+  if (want !== 'wall') S.restX = null;          // back to the caret (it walks there)
+  S.rest = want;
+}
+
+// The nearest upright of the grid to the right of the caret with room for it to lean there without its
+// feet landing on your words. Grid squares are half a line (see CSS); uprights sit at the end of each square.
+function wallSpot() {
+  const sq = lineH / 2, H = fs * 1.08, w = Math.max(4, fs * 0.12) * LOOK.body;
+  const hipToWall = Math.sin(LEAN_TILT) * H * (1 - LOOK.legs) + w * 0.3;   // its shoulders just touching the line
+  const feet = Math.min(H * 0.14, H * LOOK.legs * 0.6) + w * 0.4 + Math.min(fs * 0.08, H * LOOK.legs * 0.3) + fs * 0.08;
+  const need = target.x + feet + hipToWall;
+  const k = Math.ceil((need - sq + 0.5) / sq);
+  const wallX = k * sq + sq - 0.5;
+  if (wallX > ta.clientWidth - 2) return null;
+  return { wallX, x: wallX - hipToWall };
+}
+
+/* ============================================================
+   THE CAST
+   Four walkers, each its own shape. legs and arms are fractions of the bar's height; body and limbs
+   scale the default thickness; round runs from square corners (0) to a pill (1).
+   LOOK is whoever is walking now; the drawing code reads it.
+   ============================================================ */
+const PAPER = '#FFFEFC';   // the page colour (--bg), for the whites of the eyes
+const INK = '#2A2622';     // --ink
+const TAU = Math.PI * 2;
+const CAST = [
+  { id: 'inky',      name: 'Inky',      look: { color: '#2A2622', legs: 0.58, arms: 0.18, body: 0.75, limbs: 0.75, round: 0 } },
+  { id: 'bubblegum', name: 'Bubblegum', look: { color: '#E16A98', legs: 0.22, arms: 0.20, body: 0.8,  limbs: 0.55, round: 0.95 } },
+  { id: 'stretch',   name: 'Stretch',   look: { color: '#6283E6', legs: 0.6,  arms: 0.17, body: 0.95, limbs: 0.65, round: 0.95 } },
+  { id: 'shorty',    name: 'Shorty',    look: { color: '#E36E17', legs: 0.23, arms: 0.17, body: 0.95, limbs: 0.65, round: 0.95 } },
+];
+const CAST_KEY = 'blinky-walker';
+let LOOK = CAST[0].look;
+
+/* ============================================================
+   THE WALKER
+   It's the caret bar, plus legs and arms that grow out of it. Everything is measured off H, the height
+   of the bar, so it scales with the text. Drawn facing right; mirrored to face left.
+   ============================================================ */
+function draw(now, speed) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.setTransform(dpr, 0, 0, dpr, CANVAS_PAD_X * dpr, CANVAS_PAD_Y * dpr);
+
+  // Dust, behind it
+  for (const p of dust) {
+    ctx.globalAlpha = p.life * 0.12;
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Blink like a caret once it has folded back into a bar
+  const focused = document.activeElement === ta;
+  let alpha = 1;
+  if (!focused) alpha = 0.5;
+  else if (S.legs < 0.04 && S.sit < 0.02 && S.wall < 0.02 && S.dance < 0.02) {
+    const t = (now - S.lastActive - FOLD_AFTER) % 1060;
+    alpha = t < 0 ? 1 : (t < 530 ? 1 : 0);
+  }
+  if (alpha === 0) return;
+  drawFigure(ctx, S, fs, now, speed, alpha);
+}
+
+function drawFigure(c, st, size, now, speed, alpha) {
+  if (st.sit > 0.02) { drawSitting(c, st, size, now, alpha); return; }
+  if (st.wall > 0.02) { drawLeaning(c, st, size, now, alpha); return; }
+  if (st.dance > 0.02) { drawDancing(c, st, size, now, alpha); return; }
+
+  const L = st.legs, G = st.gait * L, Pu = st.pull * L;
+  const Ai = st.air * L * (1 - st.pull);         // jumping: knees tucked, arms up
+  const mix = (a, b, t) => a + (b - a) * t;
+  const H = size * 1.08;                         // bar height
+  const w = Math.max(4, size * 0.12) * LOOK.body;            // bar width
+  const stroke = Math.max(2.5, size * 0.075) * LOOK.limbs;   // limbs
+  const drop = size * 0.2 * (1 - L);             // as a bar it hangs a little below the baseline, like a normal caret
+  const groundY = st.y + drop;
+
+  // Legs: each two segments; the knee bends on the forward swing, more when running
+  const legLen = H * LOOK.legs * L, seg = legLen / 2;
+  const amp = G * ((0.32 + 0.5 * speed) * (1 - Pu) + 0.55 * Pu);
+  const kneeAmp = G * ((0.35 + 1.1 * speed) * (1 - Pu) + 1.2 * Pu);
+  // Hip height: highest as the legs pass each other; a running bounce
+  const lift = G * (1 - Math.abs(Math.sin(st.phase))) * size * (0.02 + 0.05 * speed) * (1 - Pu);
+  const hipY = -legLen * Math.cos(amp * 0.7) - lift;
+  // Lean: forward into a run; well forward, away from the rope, when dragged
+  let lean = G * speed * 0.3 * (1 - Pu) + Pu * (0.55 + st.yank * 0.2) + Pu * Math.sin(now / 45) * 0.04;
+  lean = mix(lean, 0.12, Ai);
+
+  c.save();
+  c.translate(st.x, groundY);
+  // Landing: a quick squash from the ground up, then it springs back
+  const sq = st.pop < 1 ? Math.sin(st.pop * Math.PI) * (1 - st.pop) * 0.4 : 0;
+  c.scale(st.face * (1 + sq * 0.7), 1 - sq);
+  c.globalAlpha = alpha;
+  setCaps(c);
+
+  // The rope, from its back to whatever's hauling it, taut and trembling
+  if (Pu > 0.02) {
+    const rx0 = -w * 0.3, ry0 = hipY - H * 0.05;
+    const len = H * (0.35 + 0.3 * Pu + st.yank * 0.2);
+    const grad = c.createLinearGradient(rx0, 0, rx0 - len, 0);
+    grad.addColorStop(0, INK); grad.addColorStop(1, 'rgba(0,0,0,0)');
+    c.strokeStyle = grad; c.lineWidth = Math.max(1, size * 0.022);
+    c.globalAlpha = alpha * Pu * 0.35;
+    c.beginPath();
+    const n = 14;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const x = rx0 - len * t;
+      const y = ry0 + t * H * 0.06 + Math.sin(t * Math.PI) * Math.sin(now / 28) * size * 0.012;
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.stroke();
+    c.globalAlpha = alpha;
+  }
+
+  c.strokeStyle = LOOK.color; c.fillStyle = LOOK.color;
+  c.lineWidth = stroke;
+
+  // Legs, the far one first
+  if (L > 0.02) {
+    for (const k of [1, 0]) {
+      const ph = st.phase + k * Math.PI;
+      const a = mix(amp * Math.sin(ph) + Pu * 0.15, k ? 0.45 : 1.0, Ai);     // + forward, - back
+      const bend = mix(kneeAmp * Math.max(0, Math.cos(ph)) + Pu * 0.25, k ? 1.4 : 1.8, Ai);
+      const kx = Math.sin(a) * seg, ky = hipY + Math.cos(a) * seg;
+      const fx = kx + Math.sin(a - bend) * seg, fy = ky + Math.cos(a - bend) * seg;
+      c.globalAlpha = alpha * (k ? 0.75 : 1);
+      c.beginPath(); c.moveTo(0, hipY); c.lineTo(kx, ky); c.lineTo(fx, fy);
+      // a little foot, pointing forward
+      c.lineTo(fx + Math.min(seg * 0.32, size * 0.08) * L, fy);
+      c.stroke();
+    }
+    c.globalAlpha = alpha;
+  }
+
+  // Body: the bar itself, tipped by the lean around the hip
+  c.save();
+  c.translate(0, hipY);
+  c.rotate(lean);
+  const bodyLen = H - legLen;
+  roundRect(c, -w / 2, -bodyLen, w, bodyLen + (L > 0.02 ? w * 0.3 : 0), LOOK.round * w / 2);
+  c.fill();
+
+  // Arms from the shoulder: swinging opposite the legs; reaching forward when dragged
+  if (L > 0.02) {
+    const shY = -bodyLen * 0.78, armSeg = H * LOOK.arms * L;
+    for (const k of [1, 0]) {
+      const ph = st.phase + k * Math.PI;
+      const swing = -G * (0.5 + 0.6 * speed) * Math.sin(ph) * (1 - Pu);
+      const reach = Pu * (1.9 + Math.sin(now / 60 + k * 2) * 0.35);   // up and forward, grabbing at air
+      // Angles are measured from straight down, + forward; the forearm bends forward from the elbow
+      const a = mix(swing + reach - lean * 0.3 * (1 - Pu), k ? 2.3 : 2.7, Ai);
+      const elbow = mix(G * (0.4 + 1.0 * speed) * (1 - Pu) + Pu * 0.2, 0.35, Ai);
+      const ex = Math.sin(a) * armSeg, ey = shY + Math.cos(a) * armSeg;
+      const hx = ex + Math.sin(a + elbow) * armSeg, hy = ey + Math.cos(a + elbow) * armSeg;
+      c.globalAlpha = alpha * (k ? 0.75 : 1);
+      c.beginPath(); c.moveTo(0, shY); c.lineTo(ex, ey); c.lineTo(hx, hy);
+      c.stroke();
+    }
+    c.globalAlpha = alpha;
+
+    // An eye, near the top, on the side it's facing
+    const blink = (now % 3800) < 120 ? 0.25 : 1;
+    drawEyes(c, [w * 0.15], -bodyLen + w * 1.1, w * 0.2, blink, alpha * clamp((L - 0.3) / 0.4), 1);
+  }
+  c.restore();
+  c.restore();
+}
+
+/* Sitting: seen from the front, perched on the ruled line under its word, legs hanging over and swinging
+   one after the other, hands on the edge beside it. It grows out of the bar (s = 0 is just the bar), so
+   sitting down and hopping up again are a smooth blend. */
+function drawSitting(c, st, size, now, alpha) {
+  const s = st.sit, t = now / 1000;
+  const H = size * 1.08;
+  const w = Math.max(4, size * 0.12) * LOOK.body, stroke = Math.max(2.5, size * 0.075) * LOOK.limbs;
+  const r = LOOK.round * w / 2;
+  const seat = st.y + size * 0.12;                       // the ruled line
+  const barBottom = st.y + size * 0.2;
+  const bottom = barBottom + (seat - barBottom) * s;
+  const bodyH = H * (1 - LOOK.legs * s);
+  const arm = H * (LOOK.arms + 0.02) * s;
+  const sway = Math.sin(t * 0.9) * 0.035 * s;            // a lazy rock from side to side
+
+  c.save();
+  // Shuffled right by an arm's width, so its hand doesn't land on your last letter
+  c.translate(st.x + (w * 0.5 + stroke * 0.5) * s + arm * 0.75, bottom);
+  c.globalAlpha = alpha;
+  setCaps(c);
+  c.strokeStyle = LOOK.color; c.fillStyle = LOOK.color; c.lineWidth = stroke;
+
+  // Legs over the edge: the thighs rest on the line pointing at you (knees a little apart), the shins hang
+  // and kick. A kick swings the foot toward you, which from the front reads as the shin getting shorter.
+  const seg = H * LOOK.legs * 0.53 * s;
+  const lazy = 0.55 + 0.45 * Math.sin(t * 0.6);         // sometimes kicking, sometimes just hanging
+  for (const k of [-1, 1]) {
+    const kick = Math.max(0, Math.sin(t * 2 * Math.PI * 0.6 + (k > 0 ? Math.PI : 0))) * lazy;
+    const top = -stroke * 0.5;                            // resting on the line, not through it
+    const hx = k * w * 0.25, kx = k * (w * 0.45 + seg * 0.35), ky = top;
+    const shin = seg * 1.35 * (1 - 0.45 * kick);
+    const fx = kx + k * Math.sin(t * 1.3 + k) * seg * 0.12, fy = ky + shin;
+    c.beginPath(); c.moveTo(hx, top); c.lineTo(kx, ky); c.lineTo(fx, fy); c.stroke();
+    c.beginPath(); c.arc(fx, fy, stroke * (0.55 + 0.25 * kick), 0, TAU); c.fill();   // foot, toes toward you
+  }
+
+  // Body, rocking a little; flat on the bottom, since it's sitting on it
+  c.save();
+  c.rotate(sway);
+  roundRect(c, -w / 2, -bodyH, w, bodyH, r);
+  c.fill();
+  c.fillRect(-w / 2, -r - 0.5, w, r + 0.5);
+
+  // Arms down to the edge, hands planted either side
+  const shY = -bodyH * 0.72;
+  for (const k of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(k * w * 0.3, shY);
+    c.lineTo(k * (w * 0.5 + arm * 0.55), Math.min(shY + arm * 0.8, -stroke));
+    c.lineTo(k * (w * 0.5 + arm * 0.75), -sway * k * size * 0.1);
+    c.stroke();
+  }
+
+  // Two eyes, looking at you, now and then glancing about, and blinking
+  const glance = Math.sin(t * 0.45) > 0.85 ? 1 : Math.sin(t * 0.45) < -0.85 ? -1 : 0;
+  const blink = (now % 4200) < 130 ? 0.2 : 1;
+  const eyeR = w * 0.16, gap = eyeR * 1.75;
+  const look = glance * w * 0.12;
+  drawEyes(c, [-gap + look, gap + look], -bodyH + w * 1.15, eyeR, blink, alpha * clamp((s - 0.4) / 0.4), glance);
+  c.restore();
+  c.restore();
+}
+
+/* Leaning on a grid line: side on, facing your words, its back against the upright, ankles crossed and
+   arms folded, now and then tapping a foot. Grows out of the bar (s = 0 is just the bar). */
+function drawLeaning(c, st, size, now, alpha) {
+  const s = st.wall, t = now / 1000;
+  const H = size * 1.08;
+  const w = Math.max(4, size * 0.12) * LOOK.body, stroke = Math.max(2.5, size * 0.075) * LOOK.limbs;
+  const legFull = H * LOOK.legs, legLen = legFull * s;
+  const bodyLen = H - legLen;
+  const tilt = LEAN_TILT * s;
+  const Y = st.y;                                         // the grid row it stands on
+  const dx = Math.min(H * 0.14, legFull * 0.6) * s;       // feet out from the hips, toward your words
+  const hipLean = Y - Math.sqrt(Math.max(0, legLen * legLen - dx * dx));
+  const barBottom = Y + size * 0.2;
+  const hipY = barBottom + (hipLean - barBottom) * s;
+  const hipX = st.x;
+  const foot = Math.min(size * 0.08, legFull * 0.3) * s;
+  const tap = Math.sin(t * 0.7) > 0.4 ? Math.max(0, Math.sin(t * 9)) : 0;   // a bit of foot-tapping, on and off
+
+  c.save();
+  c.globalAlpha = alpha;
+  setCaps(c);
+  c.strokeStyle = LOOK.color; c.fillStyle = LOOK.color; c.lineWidth = stroke;
+
+  // Legs, crossed at the ankle: each hip goes to the other side's foot. Toes point at your words.
+  if (s > 0.02) {
+    const leg = (hx, fx, lift, a) => {
+      c.globalAlpha = alpha * a;
+      c.beginPath(); c.moveTo(hx, hipY); c.lineTo(fx, Y); c.lineTo(fx - foot, Y - lift * foot * 0.9); c.stroke();
+    };
+    leg(hipX + w * 0.15, hipX - dx - w * 0.35, 0, 0.75);
+    leg(hipX - w * 0.15, hipX - dx + w * 0.35, tap, 1);
+    c.globalAlpha = alpha;
+  }
+
+  // Body, tipped back so its shoulders rest on the line
+  c.save();
+  c.translate(hipX, hipY);
+  c.rotate(tilt);
+  roundRect(c, -w / 2, -bodyLen, w, bodyLen + (s > 0.02 ? w * 0.3 : 0), LOOK.round * w / 2);
+  c.fill();
+
+  // Arms folded: from the side, upper arms hang down its front and the forearms come up across its chest,
+  // so each reads as a small L
+  if (s > 0.02) {
+    const arm = H * Math.min(LOOK.arms, 0.2) * s, shY = -bodyLen * 0.76;
+    const fold = (dy, a) => {
+      c.globalAlpha = alpha * a;
+      c.beginPath();
+      c.moveTo(-w * 0.2, shY + dy);
+      c.lineTo(-w * 0.5 - arm * 0.2, shY + dy + arm * 0.85);
+      c.lineTo(-w * 0.5 - arm * 0.65, shY + dy + arm * 0.45);
+      c.stroke();
+    };
+    fold(0, 0.75);
+    fold(stroke * 0.9, 1);
+    c.globalAlpha = alpha;
+    const blink = (now % 4600) < 130 ? 0.2 : 1;
+    drawEyes(c, [-w * 0.15], -bodyLen + w * 1.1, w * 0.2, blink, alpha * clamp((s - 0.4) / 0.4), -1);
+  }
+  c.restore();
+  c.restore();
+}
+
+/* The tube dancer: no legs, just a tall tube on the line, bending in waves that run up it, arms whipping
+   about. Every few seconds the air cuts out and it slumps over, then shoots back up. It steps clear of your
+   words first, so the flailing doesn't cover them. Grows out of the bar (s = 0 is just the bar). */
+function drawDancing(c, st, size, now, alpha) {
+  const s = st.dance, t = now / 1000;
+  const H = size * 1.08;
+  const w = Math.max(4, size * 0.12) * LOOK.body, stroke = Math.max(2.5, size * 0.075) * LOOK.limbs;
+  const soft = LOOK.round > 0.15;
+  const cap = soft ? w / 2 : 0;                          // round ends stick out past the ends of the path
+  const armLen = H * (LOOK.arms + 0.12) * s;              // tube-dancer arms are long
+  const Y = st.y, barBottom = Y + size * 0.2;
+  const ground = barBottom + (Y - barBottom) * s;
+  const baseX = st.x + (armLen * 1.05 + w) * s;
+
+  const cyc = (t % 4.6) / 4.6;
+  const slump = cyc > 0.78 ? Math.sin((cyc - 0.78) / 0.22 * Math.PI) * s : 0;
+  const len = (H * (1 + 0.18 * s) - cap * 2) * (1 - 0.45 * slump);
+  const N = 18, dl = len / N;
+  const pts = [[0, 0, 0]];
+  let x = 0, y = 0;
+  for (let i = 1; i <= N; i++) {
+    const u = i / N;
+    const a = s * u * (0.55 * Math.sin(t * 5.3 - u * 3.6) + 0.35 * Math.sin(t * 3.1 + u * 2.2 + 1) + slump * 1.7);
+    x += Math.sin(a) * dl; y -= Math.cos(a) * dl;
+    pts.push([x, y, a]);
+  }
+
+  c.save();
+  c.translate(baseX, ground - cap);
+  c.globalAlpha = alpha;
+  c.strokeStyle = LOOK.color; c.fillStyle = LOOK.color;
+  c.lineCap = soft ? 'round' : 'butt'; c.lineJoin = 'round';
+
+  // Arms, from near the top, flapping up and down with a whip running out along them
+  if (s > 0.02) {
+    const [ax, ay, ab] = pts[Math.round(N * 0.8)];
+    const M = 7, seg = armLen / M;
+    c.lineWidth = stroke * 1.15;
+    for (const k of [-1, 1]) {
+      let px = ax, py = ay;
+      let ang = ab + k * (1.45 + 0.95 * Math.sin(t * 8.5 + k * 1.3) + slump * 1.1);   // from straight up, + clockwise
+      c.globalAlpha = alpha * (k < 0 ? 0.8 : 1);
+      c.beginPath(); c.moveTo(px, py);
+      for (let j = 0; j < M; j++) {
+        ang += k * 0.32 * Math.sin(t * 11 - j * 0.9 + k);
+        px += Math.sin(ang) * seg; py -= Math.cos(ang) * seg;
+        c.lineTo(px, py);
+      }
+      c.stroke();
+    }
+    c.globalAlpha = alpha;
+  }
+
+  // The tube
+  c.lineWidth = w;
+  c.beginPath();
+  pts.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py));
+  c.stroke();
+
+  // Eyes near the top, looking out at you
+  const [ex, ey, ea] = pts[Math.round(N * 0.9)];
+  c.save();
+  c.translate(ex, ey); c.rotate(ea);
+  const eyeR = w * 0.16, gap = eyeR * 1.75;
+  drawEyes(c, [-gap, gap], 0, eyeR, slump > 0.5 ? 0.25 : 1, alpha * clamp((s - 0.4) / 0.4), 0);
+  c.restore();
+  c.restore();
+}
+
+/* Eyes: round whites (1.6 times r across), each with a pupil. dir is which way they look
+   (1 forward, -1 back, 0 straight at you); blink squashes them shut (1 open). */
+function drawEyes(c, xs, y, r, blink, a, dir) {
+  if (a <= 0.01) return;
+  const R = r * 1.6;
+  c.save();
+  c.globalAlpha = a;
+  for (const x of xs) {
+    c.fillStyle = PAPER;
+    c.beginPath(); c.ellipse(x, y, R, R * blink, 0, 0, TAU); c.fill();
+    if (blink > 0.5) {
+      c.fillStyle = INK;
+      c.beginPath(); c.arc(x + dir * R * 0.32, y + R * 0.1, R * 0.52, 0, TAU); c.fill();
+    }
+  }
+  c.restore();
+}
+
+// Square-ish looks get square ends on the limbs too
+function setCaps(c) {
+  const soft = LOOK.round > 0.15;
+  c.lineCap = soft ? 'round' : 'butt';
+  c.lineJoin = soft ? 'round' : 'miter';
+}
+
+function roundRect(c, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  if (r <= 0.01) { c.rect(x, y, w, h); return; }
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/* ============================================================
+   PICKING A WALKER
+   Each button is a close-up of a character's face: its colour filling the square, its eyes looking out,
+   blinking now and then. Picking one makes the cursor hop in place as it changes into them.
+   ============================================================ */
+const castEl = document.getElementById('cast');
+const thumbs = CAST.map((ch, i) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.setAttribute('aria-label', ch.name);
+  btn.title = ch.name;
+  const c = document.createElement('canvas');
+  btn.appendChild(c);
+  btn.addEventListener('click', (e) => choose(i, e.detail > 0));
+  castEl.appendChild(btn);
+  return { btn, c, ctx: c.getContext('2d') };
+});
+let current = 0;
+
+function choose(i, fromPointer) {
+  poke();
+  current = i;
+  LOOK = CAST[i].look;
+  document.documentElement.style.setProperty('--walker', LOOK.color);
+  thumbs.forEach((t, k) => t.btn.setAttribute('aria-pressed', String(k === i)));
+  try { localStorage.setItem(CAST_KEY, CAST[i].id); } catch (e) { /* private mode */ }
+  if (fromPointer === undefined) return;          // the first pick, on load
+  // A little hop on the spot as it turns into someone else
+  if (!reduceMotion) S.jump = { x0: S.x, y0: S.y + ta.scrollTop, t: 0, dur: 0.32, h: fs * 0.6 };
+  S.lastActive = performance.now();
+  // Back to the page, so you can carry on typing (a keyboard user stays on the buttons)
+  if (fromPointer && matchMedia('(pointer: fine)').matches) ta.focus({ preventScroll: true });
+}
+
+function drawCast(now) {
+  const keep = LOOK;
+  thumbs.forEach((t, i) => {
+    const cw = t.c.clientWidth, ch = t.c.clientHeight;
+    if (!cw) return;
+    if (t.c.width !== Math.round(cw * dpr)) { t.c.width = Math.round(cw * dpr); t.c.height = Math.round(ch * dpr); }
+    const look = CAST[i].look;
+    const c = t.ctx;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = look.color;
+    c.fillRect(0, 0, cw, ch);
+    // Big eyes looking straight out. The only movement: a rare blink, each at its own time, so the row stays calm.
+    const blink = !reduceMotion && (now + i * 6000 + 3000) % 30000 < 120 ? 0.2 : 1;   // each once every 30s; one in the row every 6s
+    const r = cw * 0.085;
+    LOOK = look;
+    drawEyes(c, [cw / 2 - r * 1.9, cw / 2 + r * 1.9], ch * 0.44, r, blink, 1, 0);
+  });
+  LOOK = keep;
+}
+
+/* ============================================================
+   PAPER
+   Lined, grid, dot grid or unlined. The patterns are CSS (see Paper); this just switches them.
+   ============================================================ */
+const PAPER_KEY = 'blinky-paper';
+const paperBtns = [...document.querySelectorAll('#papers button')];
+function choosePaper(kind, fromPointer) {
+  poke();
+  document.body.dataset.paper = kind;
+  paperBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.paper === kind)));
+  try { localStorage.setItem(PAPER_KEY, kind); } catch (e) { /* private mode */ }
+  if (fromPointer && matchMedia('(pointer: fine)').matches) ta.focus({ preventScroll: true });
+}
+paperBtns.forEach((b) => b.addEventListener('click', (e) => choosePaper(b.dataset.paper, e.detail > 0)));
+
+/* ============================================================
+   READOUT
+   ============================================================ */
+let shownWpm = -1;
+function updateReadout() {
+  const wpm = Math.round(S.cps * 12);           // a "word" is five characters
+  if (wpm !== shownWpm) { wpmEl.textContent = wpm; shownWpm = wpm; }
+}
+
+/* ============================================================
+   START
+   ============================================================ */
+let saved = 0;
+try { saved = Math.max(0, CAST.findIndex((c) => c.id === localStorage.getItem(CAST_KEY))); } catch (e) {}
+choose(saved);
+let savedPaper = 'lined';
+try { savedPaper = localStorage.getItem(PAPER_KEY) || 'lined'; } catch (e) {}
+choosePaper(paperBtns.some((b) => b.dataset.paper === savedPaper) ? savedPaper : 'lined');
+measure();                                      // also puts the walker at the caret
+if (document.fonts) document.fonts.ready.then(measure);
+if (matchMedia('(pointer: fine)').matches) ta.focus({ preventScroll: true });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
