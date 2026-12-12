@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Footer garden — prototype</title>
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Gotu&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- A standalone footer for the portfolio: the Linger garden (Advent day 11) in coloured dots,
+       with the credits from the current footer. Not wired into index.html yet. -->
+  <style>
+    :root {
+      --bg: #F2F0ED;
+      --ink: #413D38;
+      --ink-body: #423D38;
+      --page-max: 1440px;
+      --gutter: 80px;
+      --media-h: clamp(300px, 34vw, 480px);
+      --font-accent: "Gotu", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0; min-height: 100vh;
+      display: flex; flex-direction: column; justify-content: flex-end;   /* the footer sits at the foot of the page */
+      background: var(--bg); color: var(--ink-body);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    .page { width: 100%; max-width: var(--page-max); margin: 0 auto; padding: 0 var(--gutter); }   /* width: 100% so the body's flex column can't size it to the screenshot row */
+
+    /* the end of the homepage, so the footer reads as a footer (same styles as index.html) */
+    .project { padding-top: 88px; }
+    .media {
+      margin-top: 40px;
+      margin-right: calc(-1 * var(--gutter));
+      display: flex; gap: 24px;
+      overflow-x: auto; scroll-snap-type: x proximity;
+      padding-bottom: 6px; scrollbar-width: none;
+    }
+    .media::-webkit-scrollbar { display: none; }
+    .media > * { flex: 0 0 auto; scroll-snap-align: start; }
+    .media:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+    .phone {
+      height: var(--media-h);
+      aspect-ratio: 589 / 979;
+      border-radius: 16px;
+      background-size: cover; background-position: 50% 50%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .phone--1 { background-image: url("/assets/img/proj3-01.png"); }
+    .phone--2 { background-image: url("/assets/img/proj3-02.png"); }
+    .phone--3 { background-image: url("/assets/img/proj3-03.png"); }
+    .phone--4 { background-image: url("/assets/img/proj3-04.png"); }
+    .project__desc {
+      margin: 40px 0 0;
+      margin-left: clamp(0px, 20vw, 288px);
+      max-width: 707px;
+      font-size: clamp(18px, 1.7vw, 24px);
+      line-height: 1.46;
+      color: var(--ink-body);
+    }
+
+    /* ---------- FOOTER: a paper garden. Rest anywhere on it and something grows.
+       Linger, from Advent day 11; drawn by assets/js/linger-garden.js ---------- */
+    .footer {
+      position: relative;
+      display: flex;
+      margin-top: clamp(112px, 14vw, 200px);
+      background: #F0E4DA;
+      border-top: 1px solid rgba(65, 61, 56, 0.08);
+      overflow: hidden;
+      cursor: crosshair;
+      touch-action: pan-y;               /* a finger can still scroll the page; a still press grows */
+      -webkit-touch-callout: none;
+      -webkit-user-select: none; user-select: none;
+    }
+    .footer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    /* words sit on the paper but let the cursor through, so flowers can grow anywhere (links stay clickable) */
+    .footer__inner {
+      position: relative; z-index: 1; flex: 1 1 auto;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding-top: clamp(56px, 6vw, 88px); padding-bottom: 48px;   /* the paper hugs the credits */
+      pointer-events: none;
+    }
+    .footer__inner a { pointer-events: auto; }
+    .footer p { margin: 0; }
+    /* credits stacked down the left; the open paper to their right is for growing */
+    .footer__colophon {
+      display: flex; flex-direction: column; align-items: flex-start; align-self: flex-start;
+      gap: 28px;
+    }
+    .footer__block, .footer__copy {
+      font-size: clamp(12.8px, 1.2vw, 17px); line-height: 1.46; color: var(--ink-body);
+    }
+    .footer__block { white-space: pre-line; }
+    .footer__label { font-weight: 600; color: var(--ink); }
+    /* links: the same dotted ochre underline as the hero links, darkening on hover */
+    .footer__block a {
+      color: inherit; text-decoration: none;
+      border-bottom: 2px dotted #C1AD6A;
+      transition: border-color 0.25s ease;
+    }
+    .footer__block a:hover { border-bottom-color: var(--ink); }
+    .footer__block a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 2px; }
+    .footer__hint {
+      position: absolute; inset: 0 0 0 var(--hint-left, 28%); z-index: 1;   /* centred in the open paper right of the credits (set below) */
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; pointer-events: none;
+      font-family: var(--font-accent); font-size: 20px; color: #B3A79B;
+      transition: opacity .9s ease;
+    }
+    .footer__hint.is-gone { opacity: 0; }
+    .footer__clear {
+      position: absolute; z-index: 2; top: 16px; right: 16px;
+      font: 500 13px/1 var(--font-body); color: var(--ink);
+      background: rgba(242, 240, 237, 0.85); border: 1px solid rgba(65, 61, 56, 0.14);
+      border-radius: 999px; padding: 8px 13px; cursor: pointer;
+      transition: transform .12s ease, background-color .18s ease;
+    }
+    .footer__clear[hidden] { display: none; }
+    .footer__clear:hover { background: #fff; }
+    .footer__clear:active { transform: scale(0.96); }
+    .footer__clear:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+    @media (max-width: 900px) {
+      :root { --gutter: 28px; --media-h: clamp(260px, 62vw, 420px); }
+      .project { padding-top: 64px; }
+      .media { margin-right: 0; }
+      .project__desc { margin-left: 0; }
+      /* still right of the credits; in a narrow strip the line wraps onto a few lines */
+      .footer__hint { padding: 16px 12px; font-size: 17px; line-height: 1.3; }
+    }
+  </style>
+</head>
+<body>
+  <section class="project page">
+    <div class="media" tabindex="0" role="group" aria-label="Patient Care App — app screens. Scroll horizontally to view all.">
+      <div class="phone phone--1"></div>
+      <div class="phone phone--2"></div>
+      <div class="phone phone--3"></div>
+      <div class="phone phone--4"></div>
+    </div>
+    <p class="project__desc">Reimagined how patients with neuropathy (fingertip numbness) log symptoms, exploring voice and touch input so patients can log with ease and providers can spot changes in progress sooner.</p>
+  </section>
+
+  <footer class="footer" data-linger>
+    <p class="footer__hint" data-linger-hint>Take your time, stay awhile.</p>
+    <button class="footer__clear" type="button" data-linger-clear hidden>Clear</button>
+    <div class="footer__inner page">
+      <div class="footer__colophon">
+        <p class="footer__block"><strong class="footer__label">Stack</strong>
+Paper Design
+Claude Code
+Vercel</p>
+        <p class="footer__block"><strong class="footer__label">Credits</strong>
+Accent typeface: Gotu
+Body typeface: Plus Jakarta Sans
+Texture images: Unsplash</p>
+        <p class="footer__block"><strong class="footer__label">Elsewhere</strong>
+<a href="https://www.threads.com/@nattty.k" target="_blank" rel="noopener noreferrer">Threads</a>
+<a href="https://x.com/nksmn" target="_blank" rel="noopener noreferrer">Twitter/X</a>
+<a href="https://www.linkedin.com/in/natkasman/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+<a href="/resume" target="_blank" rel="noopener">Resume</a></p>
+        <p class="footer__copy">© Nathalia Kasman 2026</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // the hint centres in the open paper: from the credits' right edge to the footer's right edge
+    (() => {
+      const foot = document.querySelector(".footer"), col = document.querySelector(".footer__colophon");
+      const place = () => foot.style.setProperty("--hint-left", (col.getBoundingClientRect().right - foot.getBoundingClientRect().left) + "px");
+      new ResizeObserver(place).observe(foot);
+      document.fonts?.ready.then(place);
+    })();
+  </script>
+  <script src="/assets/js/linger-garden.js" defer></script>
+</body>
+</html>
