@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Day 11 — Linger · Advent 2026</title>
+  <meta name="description" content="Rest your cursor and a patch of grass grows, then a shiny ASCII flower." />
+  <link rel="icon" href="/assets/favicon/favicon.ico" sizes="any" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    @font-face {
+      font-family: "Tagada";
+      src: url("../assets/Tagada-Regular.woff2") format("woff2");
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+
+    :root {
+      --bg: #12110F;
+      --ink: #EAE5DB;
+      --mute: #8A847A;
+      --line: rgba(234, 229, 219, 0.12);
+      --font-day: "Tagada", "Gotu", Georgia, serif;
+      --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --bar: rgba(18, 17, 15, 0.72);
+      --pressed: rgba(234, 229, 219, 0.1);
+    }
+    /* 1-bit style prints on the portfolio's paper */
+    body.paper {
+      --bg: #F0E4DA;
+      --ink: #413D38;
+      --mute: #7A746B;
+      --line: rgba(65, 61, 56, 0.14);
+      --bar: rgba(242, 240, 237, 0.8);
+      --pressed: rgba(65, 61, 56, 0.08);
+    }
+    body.paper.mono { --bg: #FAFAF8; }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      transition: background-color 320ms ease, color 320ms ease;
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    canvas {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+      -webkit-user-select: none; user-select: none;
+    }
+
+    .top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 2;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: max(14px, env(safe-area-inset-top)) 18px 14px;
+      font-size: 13px; color: var(--mute);
+      pointer-events: none;
+    }
+    .top a { pointer-events: auto; color: var(--mute); text-decoration: none; transition: color 180ms ease; }
+    .top a:hover { color: var(--ink); }
+    .top a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
+    .title { display: flex; align-items: baseline; gap: 8px; }
+    .title b { font-family: var(--font-day); font-weight: 400; font-size: 20px; color: var(--ink); line-height: 1; }
+
+    .ctrls {
+      position: fixed; z-index: 2;
+      left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex; align-items: stretch; gap: 2px; padding: 4px;
+      border: 1px solid var(--line); border-radius: 999px;
+      background: var(--bar);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    }
+    .ctrls button {
+      font: 500 12px/1 var(--font-mono);
+      color: var(--mute); background: transparent;
+      border: 0; border-radius: 999px; padding: 9px 13px;
+      cursor: pointer;
+      transition: color 160ms ease, background-color 160ms ease, transform 120ms var(--ease-out);
+    }
+    .ctrls button { white-space: nowrap; }
+    @media (max-width: 400px) { .ctrls button { padding: 9px 7px; font-size: 11px; } .ctrls .sep { margin: 5px 1px; } }
+    .ctrls button:hover { color: var(--ink); }
+    .ctrls button:active { transform: scale(0.96); }
+    .ctrls button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+    .ctrls button[aria-pressed="true"] { background: var(--pressed); color: var(--ink); }
+    .ctrls .sep { width: 1px; margin: 5px 3px; background: var(--line); }
+    .ctrls kbd { font: inherit; opacity: 0.45; margin-left: 4px; }
+    @media (hover: none) { .ctrls kbd { display: none; } }
+
+    .hint {
+      position: fixed; z-index: 1; left: 50%; top: 50%;
+      transform: translate(-50%, -50%);
+      font: 400 13px/1.6 var(--font-mono); letter-spacing: 0.02em;
+      color: var(--mute); text-align: center; white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 900ms ease;
+    }
+    .hint.gone { opacity: 0; }
+    .hint .touch { display: none; }
+    @media (hover: none) { .hint .mouse { display: none; } .hint .touch { display: inline; } }
+
+    /* ---------- tuner (?tune) ---------- */
+    body.tuning canvas { cursor: default; }
+    body.tuning .top .title, body.tuning .hint, body.tuning #clear, body.tuning .ctrls .sep:last-of-type { display: none; }
+    body.tuning .ctrls { left: calc((100% - 340px) / 2); }
+    .tune {
+      position: fixed; z-index: 3; top: 12px; right: 12px; bottom: 12px; width: 316px;
+      overflow-y: auto; overscroll-behavior: contain;
+      padding: 16px 16px 20px;
+      background: var(--bar); border: 1px solid var(--line); border-radius: 14px;
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      font: 400 12px/1.4 var(--font-mono); color: var(--ink);
+    }
+    .tune h2 { margin: 0; font: 400 22px/1 var(--font-day); }
+    .tune .lede { margin: 8px 0 0; color: var(--mute); font-size: 11px; line-height: 1.5; }
+    .tune .acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 6px; }
+    .tune .acts button, .tune .acts a {
+      font: 500 11px/1 var(--font-mono); color: var(--ink); text-decoration: none;
+      background: var(--pressed); border: 0; border-radius: 999px; padding: 8px 11px; cursor: pointer;
+      transition: transform 120ms var(--ease-out);
+    }
+    .tune .acts button:active { transform: scale(0.96); }
+    .tune details { border-top: 1px solid var(--line); padding: 6px 0; }
+    .tune summary { cursor: pointer; padding: 6px 0; color: var(--mute); list-style: none; }
+    .tune summary::-webkit-details-marker { display: none; }
+    .tune summary::before { content: "+ "; }
+    .tune details[open] summary::before { content: "− "; }
+    .tune .row { display: grid; grid-template-columns: 1fr 64px; gap: 2px 8px; align-items: center; padding: 5px 0; }
+    .tune .row label { user-select: none; }
+    .tune .row.changed label { color: #E8331C; cursor: pointer; }
+    .tune .row.changed label::after { content: " ↺"; opacity: 0.7; }
+    .tune .row input[type=range] { grid-column: 1 / -1; width: 100%; margin: 3px 0 0; accent-color: currentColor; }
+    .tune .row small { grid-column: 1 / -1; color: var(--mute); font-size: 10.5px; }
+    .tune input[type=number] {
+      width: 64px; font: inherit; color: var(--ink); text-align: right;
+      background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px;
+    }
+    .tune textarea {
+      width: 100%; height: 96px; margin-top: 6px; resize: vertical;
+      font: 400 11px/1.45 var(--font-mono); color: var(--ink);
+      background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+    }
+    .tune :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+    @media (max-width: 720px) {
+      .tune { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 46vh; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+      body.tuning .ctrls { left: 50%; bottom: calc(46vh + 10px); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c" aria-label="A dark field. Rest your cursor anywhere and grass grows there, then a flower." role="img"></canvas>
+
+  <header class="top">
+    <a href="/advent-2026.html">← Advent</a>
+    <span class="title"><b>11</b> Linger</span>
+  </header>
+
+  <p class="hint" id="hint"><span class="mouse">rest your cursor somewhere.</span><span class="touch">press and hold somewhere.</span></p>
+
+  <div class="ctrls" role="toolbar" aria-label="Display">
+    <button type="button" data-mode="ascii" aria-pressed="true">ascii</button>
+    <button type="button" data-mode="dither" aria-pressed="false">dither</button>
+    <button type="button" data-mode="onebit" aria-pressed="false">1-bit</button>
+    <button type="button" data-mode="dots" aria-pressed="false">dots</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" id="mono" aria-pressed="false" title="Black &amp; white (B)">b&amp;w</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" id="clear">clear<kbd>C</kbd></button>
+  </div>
+
+  <script>
+  (() => {
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const hintEl = document.getElementById("hint");
+    const FONT = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace';
+    const FONT_PX = 8;
+    const GROW = 1.25;          // dwell speed multiplier
+    const R_DWELL = 12;         // px: how far the cursor can drift and still grow the same patch
+    const PERSIST = 2.0;        // growth past this (a stem has started) stays on screen
+
+    // ---------- tunable shape values: day-11-linger.html?tune edits these live ----------
+    const TUNE_MODE = new URLSearchParams(location.search).has("tune");
+    const TUNE_KEY = "linger-tune";
+    const DEG = Math.PI / 180;
+    // [key, default, min, max, step, label, note]
+    const TUNE = [
+      { group: "Dots & pixels" },
+      ["dotCell", 1.5, 1, 8, 0.25, "dot spacing", "px from one dot to the next"],
+      ["dotSize", 0.38, 0.15, 0.75, 0.01, "dot size", "0.5 = neighbouring dots just touch"],
+      ["pixelCell", 2, 1, 6, 1, "pixel size", "dither and 1-bit, in px"],
+      ["outline", 0.8, 0, 2.5, 0.1, "outline thickness", "in cells; 0 = no outline"],
+      ["light", 0, 0, 1, 0.01, "highlight amount", "how much of each shape gets the light shade"],
+      ["dark", 0.26, 0, 0.6, 0.01, "shadow amount", "how much gets the outline colour"],
+      { group: "Size" },
+      ["scale", 1, 0.4, 3, 0.05, "overall size", "grass, flowers and butterflies together"],
+      { group: "Grass" },
+      ["bladeCount", 29, 4, 70, 1, "blades"],
+      ["bladeSpread", 43, 5, 120, 1, "patch width"],
+      ["bladeLength", 47, 10, 140, 1, "blade length"],
+      ["bladeVariety", 0.43, 0, 0.9, 0.01, "length variety"],
+      ["bladeWidth", 3, 0.5, 9, 0.1, "blade width"],
+      ["bladeTaper", 0.85, 0, 1, 0.01, "taper", "1 = sharp tip, 0 = same width all the way"],
+      ["bladeLean", 0.38, 0, 1.4, 0.01, "fan out"],
+      ["bladeCurve", 1, 0, 3, 0.05, "curl"],
+      ["joinDist", 300, 0, 800, 10, "join distance", "flowers closer than this share a run of grass; 0 = never"],
+      ["joinHeight", 0.5, 0.1, 1.2, 0.01, "join grass height", "compared with a normal blade"],
+      { group: "Stem & leaves" },
+      ["stemHeight", 195, 40, 420, 1, "stem height"],
+      ["stemWidth", 1, 0.3, 3, 0.05, "stem width"],
+      ["daisyLeafLen", 26, 0, 70, 1, "daisy leaf length"],
+      ["daisyLeafWidth", 6, 1, 24, 0.5, "daisy leaf width"],
+      ["tulipLeafLen", 0.34, 0, 0.8, 0.01, "tulip leaf length", "share of the stem"],
+      ["tulipLeafWidth", 0.22, 0.06, 0.6, 0.01, "tulip leaf width"],
+      ["tulipLeafSpread", 0.32, 0, 1.2, 0.01, "tulip leaf spread"],
+      { group: "Daisy" },
+      ["daisySize", 34, 12, 80, 1, "daisy size"],
+      ["daisyPetals", 10, 4, 24, 1, "petals"],
+      ["daisyPetalLen", 1, 0.4, 1.6, 0.01, "petal length"],
+      ["daisyPetalWidth", 0.17, 0.04, 0.45, 0.01, "petal width"],
+      ["daisyPinch", 0.8, 0.1, 1, 0.01, "petal base", "low = petals narrow to a point at the centre"],
+      ["daisyGap", 0.26, 0, 0.7, 0.01, "petal offset", "pushes petals out from the centre"],
+      ["daisyEye", 0.32, 0.1, 0.7, 0.01, "centre size"],
+      { group: "Tulip" },
+      ["tulipSize", 23, 10, 50, 1, "tulip size"],
+      ["tulipWidth", 1.13, 0.5, 1.8, 0.01, "cup width"],
+      ["tulipFlare", 0.42, 0, 1.2, 0.01, "petal flare", "how far the side petals lean out"],
+      ["tulipPinch", 0.44, 0.1, 1, 0.01, "petal base", "low = petals narrow at the bottom"],
+      ["tulipFront", 0.91, 0.5, 1.2, 0.01, "front petal height"],
+      { group: "Butterfly" },
+      ["bflySize", 1.15, 0.4, 2.5, 0.05, "butterfly size"],
+      ["foreLen", 0.71, 0.2, 1.2, 0.01, "forewing length"],
+      ["foreWidth", 0.39, 0.1, 0.8, 0.01, "forewing width"],
+      ["foreTilt", 9, -40, 70, 1, "forewing tilt", "degrees forward of upright"],
+      ["hindLen", 0.48, 0.1, 1, 0.01, "hindwing length"],
+      ["hindWidth", 0.3, 0.1, 0.8, 0.01, "hindwing width"],
+      ["hindTilt", 36, 0, 90, 1, "hindwing tilt", "degrees back from upright"],
+      ["wingSpread", 19, 0, 60, 1, "far wing offset", "degrees between the near and far pair"],
+      ["antenna", 0.34, 0, 0.8, 0.01, "antenna length"],
+      ["perchFlap", 0.3, 0, 0.9, 0.01, "flutter when landed", "0 = wings held still"],
+      ["perchStay", 5, 1, 20, 0.5, "stays on the flower", "seconds before it flies off"],
+      ["returnAfter", 3, 0, 15, 0.5, "next one comes after", "seconds, if you keep resting there"],
+      { group: "View", local: true },
+      ["zoom", 2, 1, 8, 0.5, "zoom", "this page only"],
+      ["growth", 8, 0, 8, 0.05, "growth", "scrub from sprout to full bloom"],
+      ["wingPose", 1, 0, 1, 0.05, "wing pose", "0 = flapping, 1 = wings straight up"],
+    ];
+    const TUNE_DEFAULTS = {}, VIEW_KEYS = new Set();
+    { let local = false; for (const t of TUNE) { if (!Array.isArray(t)) { local = !!t.local; continue; } TUNE_DEFAULTS[t[0]] = t[1]; if (local) VIEW_KEYS.add(t[0]); } }
+    const T = { ...TUNE_DEFAULTS };
+    try {   // tweaks saved from the tuner also apply here, in this browser only
+      const saved = JSON.parse(localStorage.getItem(TUNE_KEY) || "{}");
+      for (const k in saved) if (k in T && Number.isFinite(saved[k])) T[k] = saved[k];
+    } catch {}
+
+    // ---------- small math ----------
+    const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+    const easeOut = t => 1 - Math.pow(1 - t, 3);
+    const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const easeOutBack = t => { const c = 1.6; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+    const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const norm3 = (x, y, z) => { const l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; };
+    function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+    const bez = (a, c, b, t) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * c + t * t * b;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const hsl = (h, s, l) => { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; };
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16 - 0.5);
+
+    // ---------- materials: every surface is a little bit chrome ----------
+    const BG = [18, 17, 15];
+    const MATS = [];
+    function mat(rgb, o = {}) {
+      const m = { rgb, amb: 0.1, kd: 0.62, ks: 0.9, sp: 48, metal: 0.55, ...o };
+      m.id = MATS.length; MATS.push(m); return m.id;
+    }
+    // palette: warm cream paper with flat pinks, limes, greens, lavenders, marigold, sky, teal, orange, red
+    const P = {
+      pink: [255, 133, 179], lime: [195, 218, 130], green: [58, 125, 68], lav: [214, 184, 240],
+      yellow: [255, 184, 0], sky: [176, 205, 232], teal: [10, 171, 191], orange: [255, 107, 36],
+      red: [232, 51, 28], stone: [217, 206, 197], white: [255, 251, 245], ink: [74, 60, 56],
+      deepLav: [158, 120, 214], deepRed: [176, 34, 20], deepPink: [226, 76, 134],
+    };
+    // three flat shades for the 1-bit styles: outline, colour, highlight
+    const tint = c => mix3(c, [255, 255, 255], 0.35);
+    const pal = (edge, main, hi = tint(main)) => ({ pal: [edge, main, hi] });
+    const M = {
+      g1: mat(P.green, { metal: 0.4, ks: 0.55, sp: 30, ...pal(P.green, P.green, P.lime) }),
+      g2: mat(P.lime, { metal: 0.4, ks: 0.55, sp: 30, ...pal(P.green, P.lime, P.lime) }),
+      g3: mat(P.green, { metal: 0.5, ks: 0.7, sp: 36, ...pal(P.green, P.green, P.green) }),
+      stem: mat(P.green, { metal: 0.5, ...pal(P.green, P.green, P.green) }),
+      leaf: mat(P.lime, { metal: 0.6, ...pal(P.green, P.lime, P.lime) }),
+      eye: mat(P.yellow, { metal: 0.85, ...pal(P.orange, P.yellow, P.yellow) }),
+      daisyWhite: mat(P.white, { metal: 0.45, kd: 0.55, ...pal(P.sky, P.white, P.white) }),
+      daisyLav: mat(P.lav, { metal: 0.6, ...pal(P.deepLav, P.lav, P.white) }),
+      daisyPink: mat(P.pink, { metal: 0.6, ...pal(P.deepPink, P.pink, tint(P.pink)) }),
+      tulipPink: mat(P.pink, { metal: 0.7, ...pal(P.red, P.pink) }),
+      tulipOrange: mat(P.orange, { metal: 0.75, ...pal(P.red, P.orange, P.yellow) }),
+      tulipRed: mat(P.red, { metal: 0.75, ...pal(P.deepRed, P.red, P.orange) }),
+      tulipYellow: mat(P.yellow, { metal: 0.9, ks: 1.2, sp: 64, ...pal(P.orange, P.yellow) }),
+      tulipLav: mat(P.lav, { metal: 0.7, ...pal(P.deepLav, P.lav, P.white) }),
+      tulipSky: mat(P.sky, { metal: 0.8, ...pal(P.teal, P.sky, P.white) }),
+      wingDark: mat(P.ink, { metal: 0.9, amb: 0.16, ks: 1.3, ...pal(P.ink, P.ink, P.ink) }),
+      wingWhite: mat(P.white, { metal: 0.4, ...pal(P.stone, P.white, P.white) }),
+      wingRed: mat(P.red, { metal: 0.7, ...pal(P.deepRed, P.red, P.red) }),
+    };
+    // four butterflies, each a different species and colour
+    const SPECIES = [
+      { name: "swallowtail",    base: mat(P.yellow, { metal: 0.7, ...pal(P.ink, P.yellow) }), edge: true, stripes: true, tails: true },
+      { name: "cabbage white",  base: mat(P.white, { metal: 0.45, ...pal(P.stone, P.white, P.white) }), tipDots: "wingDark" },
+      { name: "pink",           base: mat(P.pink, { metal: 0.7, ...pal(P.ink, P.pink) }), edge: true, rimSpots: true },
+      { name: "lime",           base: mat(P.lime, { metal: 0.95, ks: 1.3, ...pal(P.green, P.lime) }), edge: true, tails: true },
+    ];
+    const GRASS = [M.g1, M.g2, M.g3, M.g1];
+    const STEPS = 40;
+    const DITHER_LEVELS = [0.06, 0.3, 0.52, 0.76, 1].map(v => Math.round(v * (STEPS - 1)));
+    const PAPER = [240, 228, 218];
+    const lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    function finishMat(m) {
+      const base = m.rgb, hi = mix3(base, [255, 251, 242], 0.9), dark = mix3(BG, base, 0.16);
+      m.css = []; m.rgba = []; m.monoCss = []; m.monoRgba = []; m.tone = [];
+      for (let k = 0; k < STEPS; k++) {
+        const L = k / (STEPS - 1);
+        const c = L < 0.5 ? mix3(dark, base, L / 0.5) : mix3(base, hi, Math.pow((L - 0.5) / 0.5, 1.6));
+        m.css.push(`rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`);
+        m.rgba.push([c[0] | 0, c[1] | 0, c[2] | 0]);
+        // black & white: the same ramp, reduced to its brightness
+        const g = lum(c) | 0;
+        m.monoCss.push(`rgb(${g},${g},${g})`);
+        m.monoRgba.push([g, g, g]);
+        m.tone.push(lum(c) / 255);
+      }
+      // 1-bit: three shades of the colour itself (deep, ink, light), all dark enough to read on paper
+      let ink = m.rgb.slice();
+      while (lum(ink) > 128) ink = ink.map(v => v * 0.92);   // darken without losing the hue
+      let light = m.rgb.slice();
+      while (lum(light) > 196) light = light.map(v => v * 0.95);
+      m.shades = (m.pal || [ink.map(v => v * 0.48), ink, mix3(light, PAPER, 0.12)]).map(c => c.map(v => v | 0));
+    }
+    MATS.forEach(finishMat);
+
+    // three flowers, each drawn as its own silhouette so it reads at a glance
+    const KINDS = {
+      daisy: { mats: [M.daisyWhite, M.daisyWhite, M.daisyLav, M.daisyPink], size: 34 },            // petal length
+      tulip: { mats: [M.tulipPink, M.tulipOrange, M.tulipRed, M.tulipYellow, M.tulipLav, M.tulipSky], size: 22 },  // half cup height
+    };
+    const TYPES = ["daisy", "tulip", "tulip"];   // tulips come in more colours, so they turn up more
+
+    // ---------- lighting ----------
+    const Ld = norm3(-0.45, -0.75, 0.55);
+    const Hv = norm3(Ld[0], Ld[1], Ld[2] + 1);
+    const envX = -0.15, envY = -0.5;   // a fixed reflected "softbox", so the art holds still
+
+    function shade(nx, ny, nz, m) {
+      const il = 1 / Math.hypot(nx, ny, nz); nx *= il; ny *= il; nz *= il;
+      const diff = Math.max(0, nx * Ld[0] + ny * Ld[1] + nz * Ld[2]);
+      const nh = Math.max(0, nx * Hv[0] + ny * Hv[1] + nz * Hv[2]);
+      const spec = Math.pow(nh, m.sp) * m.ks;
+      // reflection vector of a viewer looking straight in
+      const rx = 2 * nz * nx, ry = 2 * nz * ny;
+      const by = (ry - envY) / 0.16, bx = (rx - envX) / 0.6;
+      let env = Math.exp(-by * by) * Math.exp(-bx * bx * bx * bx) * 0.95;
+      const sx = (rx - envX - 0.6) / 0.07;
+      env += Math.exp(-sx * sx) * (ry < 0.3 ? 0.5 : 0.15);
+      env += Math.max(0, -ry) * 0.12;
+      const fres = Math.pow(1 - nz, 3) * 0.35;
+      return m.amb + diff * m.kd * (1 - m.metal * 0.45) + (env + fres) * m.metal + spec;
+    }
+
+    // ---------- grid ----------
+    let W = 0, H = 0, dpr = 1, mode = "ascii", mono = false, Zm = 1;
+    let cw = 8, ch = 13, cols = 0, rows = 0, N = 0;
+    let Lb, Mb, Zb, Hb;           // light, material, depth, glyph hint
+    let buckets = [];
+    const off = document.createElement("canvas");
+    const offCtx = off.getContext("2d");
+    let img = null;
+
+    function layout() {
+      Zm = TUNE_MODE ? T.zoom : 1;
+      W = innerWidth / Zm; H = innerHeight / Zm;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(innerWidth * dpr); canvas.height = Math.round(innerHeight * dpr);
+      if (mode === "ascii") {
+        ctx.font = `${FONT_PX}px ${FONT}`;
+        cw = ctx.measureText("M").width || 7.2;
+        ch = 9;
+      } else {
+        cw = ch = mode === "dots" ? T.dotCell * (innerWidth < 600 ? 5 / 6 : 1) : T.pixelCell;
+      }
+      document.body.classList.toggle("paper", mode === "onebit" || mode === "dots");
+      document.body.classList.toggle("mono", mono);
+      cols = Math.ceil(W / cw); rows = Math.ceil(H / ch); N = cols * rows;
+      Lb = new Float32Array(N); Mb = new Int16Array(N); Zb = new Float32Array(N); Hb = new Uint8Array(N);
+      buckets = Array.from({ length: MATS.length * STEPS }, () => []);
+      off.width = cols; off.height = rows;
+      img = offCtx.createImageData(cols, rows);
+    }
+
+    // which stroke a line heading along (vx, vy) reads as: | / \ -
+    function dirGlyph(vx, vy) {
+      let gdx = vx, gdy = -vy; if (gdy < 0) { gdx = -gdx; gdy = -gdy; }
+      const slope = gdx / (gdy || 1e-3);
+      return Math.abs(slope) > 2.4 ? 4 : slope > 0.42 ? 2 : slope < -0.42 ? 3 : 1;
+    }
+
+    // a tapered tube from a to b: grass blades and stems
+    function splatSeg(ax, ay, bx, by, hwa, hwb, z, m) {
+      const vx = bx - ax, vy = by - ay, len = Math.hypot(vx, vy) || 1e-3;
+      const ux = vx / len, uy = vy / len, px = uy, py = -ux;
+      const minHw = cw * 0.5;
+      const hm = Math.max(hwa, hwb, minHw);
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - hm) / cw));
+      const i1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx) + hm) / cw));
+      const j0 = Math.max(0, Math.floor((Math.min(ay, by) - hm) / ch));
+      const j1 = Math.min(rows - 1, Math.floor((Math.max(ay, by) + hm) / ch));
+      const glyph = dirGlyph(vx, vy);
+      const mm = MATS[m];
+      for (let j = j0; j <= j1; j++) {
+        const cy = (j + 0.5) * ch;
+        for (let i = i0; i <= i1; i++) {
+          const cx = (i + 0.5) * cw;
+          const wx = cx - ax, wy = cy - ay;
+          const t = clamp((wx * ux + wy * uy) / len);
+          const qx = ax + vx * t, qy = ay + vy * t;
+          const dist = Math.hypot(cx - qx, cy - qy);
+          const hw = Math.max(hwa + (hwb - hwa) * t, minHw);
+          if (dist > hw) continue;
+          const u = (wx * px + wy * py >= 0 ? 1 : -1) * dist / hw;
+          const zz = z + (1 - Math.abs(u)) * 0.0004;
+          const k = j * cols + i;
+          if (zz < Zb[k]) continue;
+          Zb[k] = zz; Mb[k] = m; Hb[k] = glyph;
+          Lb[k] = shade(px * u * 0.85, py * u * 0.85, Math.sqrt(1 - 0.72 * u * u), mm);
+        }
+      }
+    }
+
+    // a domed ellipse: petals, leaves, buds, flower centers
+    function splatEll(cx0, cy0, a, b, rot, z, m, o = {}) {
+      if (a < 0.5 || b < 0.5) return;
+      const c = Math.cos(rot), s = Math.sin(rot), R = Math.max(a, b);
+      const pinch = o.pinch ?? 1, dome = o.dome ?? 1, streak = o.streak || 0, occl = o.occl || 0, tex = o.tex || 0, zh = o.zh ?? 0.0006;
+      const rimW = o.outline ? (mode === "ascii" ? cw * 0.8 * T.outline / 0.9 : cw * T.outline) : 0;
+      const sy = o.sy ?? 1, oy = o.oy ?? 0;                // fold toward y = oy: a wing seen side-on mid-flap (negative = below)
+      if (Math.abs(sy) <= 0.03) return;
+      const ya = oy + (cy0 - R - oy) * sy, yb = oy + (cy0 + R - oy) * sy;
+      const i0 = Math.max(0, Math.floor((cx0 - R) / cw)), i1 = Math.min(cols - 1, Math.floor((cx0 + R) / cw));
+      const j0 = Math.max(0, Math.floor(Math.min(ya, yb) / ch)), j1 = Math.min(rows - 1, Math.floor(Math.max(ya, yb) / ch));
+      const mm = MATS[m];
+      for (let j = j0; j <= j1; j++) {
+        const Y0 = (j + 0.5) * ch, Y = sy === 1 ? Y0 : oy + (Y0 - oy) / sy, dy = Y - cy0;
+        for (let i = i0; i <= i1; i++) {
+          const X = (i + 0.5) * cw, dx = X - cx0;
+          const lx = dx * c + dy * s, ly = -dx * s + dy * c;
+          const sa = (lx / a + 1) * 0.5;                 // 0 at the base, 1 at the tip
+          const ws = pinch < 1 ? pinch + (1 - pinch) * Math.sin(Math.min(1, sa / 0.7) * Math.PI / 2) : 1;
+          const bb = b * ws;
+          const nx = lx / a, ny = ly / bb, r2 = nx * nx + ny * ny;
+          if (r2 > 1) continue;
+          const hz = Math.sqrt(1 - r2);
+          const zz = z + hz * zh;
+          const k = j * cols + i;
+          if (zz < Zb[k]) continue;
+          let gx = nx / a, gy = ny / bb;
+          const gz = hz / (dome * Math.min(a, bb));
+          if (streak) gy += Math.sin(ny * streak) * 0.3 / bb;
+          if (tex) { gx += Math.sin(X * 0.95 + Y * 0.3) * tex / a; gy += Math.sin(Y * 0.95 - X * 0.3) * tex / a; }
+          const Nx = gx * c - gy * s, Ny = (gx * s + gy * c) / sy;
+          let L = shade(Nx, Ny, gz, mm), h = 0;
+          if (occl) L *= 1 - occl * (1 - clamp(sa / 0.45));
+          // outline: drawn strokes in ascii, a dark keyline in dither
+          if (rimW && (1 - Math.sqrt(r2)) * Math.min(a, bb) < rimW) {
+            if (mode === "ascii") { h = dirGlyph(-Ny, Nx); L = L * 0.75 + 0.12; }
+            else { L *= 0.3; h = 6; }   // a deeper keyline in the pixel styles (6 = outline)
+          }
+          Zb[k] = zz; Mb[k] = m; Hb[k] = h; Lb[k] = L;
+        }
+      }
+    }
+
+    // ---------- plants ----------
+    let plants = [];
+    let now = 0, nextId = 1;
+
+    const plantScale = () => clamp(Math.min(innerWidth, innerHeight * 1.3) / 640, 1, 1.7) * 0.25 * T.scale;
+    function makePlant(x, y, opt = {}) {
+      const seed = opt.seed ?? ((Math.random() * 2 ** 32) >>> 0);
+      const r = mulberry32(seed), rf = mulberry32(seed ^ 0x9E3779B9);   // grass and flower draw separately, so one doesn't reshuffle the other
+      const S = plantScale();
+      const SG = S * 1.15;   // grass a touch fuller than the flowers
+      const p = { id: nextId++, seed, s: S, ax: x, ay: y, x, y: y + 16 * SG, g: 0, fade: 1, last: now, dying: false, blades: [] };
+      const nB = Math.max(1, Math.round(T.bladeCount * (0.79 + r() * 0.43)));
+      for (let k = 0; k < nB; k++) {
+        const off = r() * 2 - 1, ao = Math.abs(off);
+        p.blades.push({
+          off: off * T.bladeSpread * SG,
+          dy: (r() - 0.5) * 12 * SG,
+          len: T.bladeLength * (1 + (r() * 2 - 1) * T.bladeVariety) * (1 - ao * 0.4) * SG,
+          lean: off * T.bladeLean + (r() - 0.5) * 0.35,
+          curve: (r() - 0.5) * T.bladeCurve,
+          w: T.bladeWidth * (0.67 + r() * 0.67) * SG,
+          mat: GRASS[r() * GRASS.length | 0],
+          delay: k < 4 ? r() * 0.12 : ao * 1.3 + r() * 0.3,
+        });
+      }
+      const tr = rf(), type = opt.type || TYPES[tr * TYPES.length | 0], kind = KINDS[type];
+      const size = (type === "daisy" ? T.daisySize : T.tulipSize) * (0.9 + rf() * 0.2) * 1.7 * S;
+      const stemH = Math.max(40 * S, Math.min(T.stemHeight * (0.72 + rf() * 0.56) * S, p.y - size * 2.4 - 40));
+      const mr = rf();
+      p.fl = {
+        type, size, stemH,
+        mat: kind.mats[(opt.mat ?? (mr * kind.mats.length | 0)) % kind.mats.length],
+        lean: (rf() - 0.5) * (type === "tulip" ? 0.2 : 0.5),
+        curve: (rf() - 0.5) * (type === "tulip" ? 0.2 : 0.7),
+        leafSide: rf() < 0.5 ? -1 : 1,
+        leafAt: 0.22 + rf() * 0.2,
+        rot: rf() * 6.28,
+      };
+      return p;
+    }
+
+    const PETAL = { outline: true, dome: 0.6, zh: 0.000001 };
+    function leaf(x, y, ang, a, b, z, o = {}) {
+      splatEll(x + Math.cos(ang) * a * 0.9, y + Math.sin(ang) * a * 0.9, a, b, ang, z, M.leaf, { pinch: 0.35, streak: 9, dome: 0.8, outline: true, ...o });
+    }
+
+    function drawDaisy(F, h, z, bud, open, eye) {
+      const R = F.size;
+      if (bud > 0 && open < 0.8) {
+        const sz = R * 0.32 * easeOutBack(bud) * (1 - open);
+        splatEll(h[0], h[1] - sz * 0.7, sz, sz * 0.7, -Math.PI / 2, z + 0.0002, F.mat, PETAL);
+      }
+      if (open > 0) {
+        // ten separate, round-tipped petals starting at the eye, with clear gaps between the tips
+        const n = Math.max(2, Math.round(T.daisyPetals));
+        for (let i = 0; i < n; i++) {
+          const fin = F.rot + i * (Math.PI * 2 / n);
+          const start = -Math.PI / 2 + (i / (n - 1) - 0.5) * 0.4;
+          const d = ((fin - start) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+          const ang = start + d * open;
+          const L = R * (0.35 + 0.65 * open) * T.daisyPetalLen, rr = L * 0.5 + R * T.daisyGap * open;
+          splatEll(h[0] + Math.cos(ang) * rr, h[1] + Math.sin(ang) * rr, L * 0.5, R * T.daisyPetalWidth * (0.6 + 0.4 * open), ang, z + 0.0003 + i * 0.000004, F.mat, { ...PETAL, pinch: T.daisyPinch });
+        }
+      }
+      if (eye > 0) {
+        const cr = R * T.daisyEye * easeOutBack(eye);
+        splatEll(h[0], h[1], cr, cr, 0, z + 0.0008, M.eye, { dome: 1.2, tex: 0.9 });
+      }
+    }
+
+    function drawTulip(F, h, z, bud, open) {
+      if (bud <= 0) return;
+      const hh = F.size * (0.55 + 0.45 * easeOutBack(bud)), hw = F.size * T.tulipWidth * (0.6 + 0.4 * bud);
+      const tilt = T.tulipFlare * (0.29 + 0.71 * open), m = F.mat;
+      const o = { ...PETAL, pinch: T.tulipPinch, dome: 0.8 };
+      // back petal peeks up between the front ones
+      splatEll(h[0], h[1] - hh, hh, hw * 0.55, Math.PI / 2, z + 0.0002, m, { ...o, occl: 0.0 });
+      // two side petals lean out as it opens
+      splatEll(h[0] - hw * 0.34, h[1] - hh * 0.95, hh * 0.98, hw * 0.5, Math.PI / 2 - tilt, z + 0.0004, m, o);
+      splatEll(h[0] + hw * 0.34, h[1] - hh * 0.95, hh * 0.98, hw * 0.5, Math.PI / 2 + tilt, z + 0.0005, m, o);
+      // and one in front, a little shorter
+      splatEll(h[0], h[1] - hh * (T.tulipFront - 0.02), hh * T.tulipFront, hw * 0.44, Math.PI / 2, z + 0.0007, m, o);
+    }
+
+    function drawPlant(p) {
+      const ge = p.g * p.fade;
+      if (ge <= 0) return;
+      const zp = p.y / Math.max(1, H);
+      const grown = 0.8 + 0.2 * clamp(ge / 3);
+      const F = p.fl;
+
+      const sg = clamp((ge - 2.0) / 1.4);
+      p.perch = null;
+      if (sg > 0) {
+        // stem
+        const n = 10, Hs = F.stemH * easeOut(sg);
+        let x = p.x, y = p.y;
+        const pts = [[x, y]];
+        for (let i = 1; i <= n; i++) {
+          const s = i / n, a = F.lean * 0.4 + F.curve * (s - 0.3) * 0.6;
+          x += Math.sin(a) * Hs / n; y -= Math.cos(a) * Hs / n;
+          pts.push([x, y]);
+        }
+        const sw = F.type === "daisy" ? 2.6 : 3.4;
+        for (let i = 0; i < n; i++) {
+          const s = i / n;
+          splatSeg(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], (sw - s * 1.2) * p.s * T.stemWidth, (sw - (s + 0.1) * 1.2) * p.s * T.stemWidth, zp + 0.0004, M.stem);
+        }
+        const head = pts[n];
+
+        // leaves
+        const lg = easeOut(clamp((ge - 2.6) / 1.0));
+        if (lg > 0) {
+          const along = i => Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]);
+          if (F.type === "tulip") {
+            // long blades from the base, wide at the bottom, pointed at the top
+            for (const sd of [-1, 1]) {
+              const a = F.stemH * T.tulipLeafLen * lg, ang = -Math.PI / 2 + sd * T.tulipLeafSpread + F.lean * 0.3;
+              const cx = p.x + Math.cos(ang) * a, cy = p.y + Math.sin(ang) * a;
+              splatEll(cx, cy, a, a * T.tulipLeafWidth, ang + Math.PI, zp + 0.0003 + (sd > 0 ? 0.00001 : 0), M.leaf, { pinch: 0.3, streak: 7, dome: 0.8, outline: true });
+            }
+          } else {
+            const li = Math.max(1, Math.round(F.leafAt * n));
+            leaf(pts[li][0], pts[li][1], along(li) + F.leafSide * 0.95, T.daisyLeafLen * lg * p.s, T.daisyLeafWidth * lg * p.s, zp + 0.0003);
+          }
+        }
+
+        const bud = clamp((ge - 3.2) / 1.0);
+        const open = easeInOut(clamp((ge - 4.2) / 1.8));
+        const zh = zp + 0.0006;
+        const eye = clamp((ge - 5.0) / 1.2);
+        // where a butterfly lands: the daisy's top petal or the rim of the tulip
+        p.perch = open >= 1 && eye >= 1
+          ? [head[0], head[1] - F.size * (F.type === "daisy" ? 0.8 * T.daisyPetalLen : 1.9)]
+          : null;
+        if (F.type === "daisy") drawDaisy(F, head, zh, bud, open, eye);
+        else drawTulip(F, head, zh, bud, open);
+      }
+
+      // the grass patch, in front of its own stem
+      for (const b of p.blades) {
+        const gr = easeOut(clamp((ge - b.delay) / 0.55));
+        if (gr <= 0) continue;
+        const len = b.len * gr * grown;
+        const n = 5;
+        let x = p.x + b.off * (0.55 + 0.45 * clamp(ge / 1.6)), y = p.y + b.dy;
+        const z = zp + 0.0012 + b.dy * 0.00002;
+        for (let i = 0; i < n; i++) {
+          const s = (i + 1) / n;
+          const a = b.lean + b.curve * s * s;
+          const nx = x + Math.sin(a) * len / n, ny = y - Math.cos(a) * len / n;
+          splatSeg(x, y, nx, ny, b.w * (1 - i / n * T.bladeTaper), b.w * (1 - s * T.bladeTaper), z, b.mat);
+          x = nx; y = ny;
+        }
+      }
+    }
+
+    // ---------- two flowers close together share a lower run of grass, so they read as one patch ----------
+    const bridges = new Map();
+    function bridgeOf(a, b) {
+      const key = a.id < b.id ? a.id + ":" + b.id : b.id + ":" + a.id;
+      let br = bridges.get(key);
+      if (br) return br;
+      const r = mulberry32(((a.seed ^ Math.imul(b.seed, 31)) >>> 0) || 1);
+      const SG = a.s * 1.15, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+      // a rounded patch around both stems: an oval along the line between them, fullest in the middle
+      const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, ux = dx / len, uy = dy / len;
+      const ha = len / 2 + T.bladeSpread * SG * 0.7, hb = Math.max(T.bladeSpread * SG * 0.45, len * 0.3);
+      const n = Math.max(6, Math.round(T.bladeCount * 0.9 * ha / (T.bladeSpread * SG)));
+      const blades = [];
+      for (let k = 0; k < n; k++) {
+        const th = r() * Math.PI * 2, rho = Math.sqrt(r()), ex = Math.cos(th) * rho, ey = Math.sin(th) * rho * 0.5;
+        const mound = 1 - rho * rho;
+        blades.push({
+          x: cx + ux * ex * ha - uy * ey * hb * 2, y: cy + uy * ex * ha + ux * ey * hb * 2,
+          len: T.bladeLength * T.joinHeight * (0.7 + r() * 0.6) * (0.35 + 0.65 * mound) * SG,
+          lean: ex * T.bladeLean * 1.2 + (r() - 0.5) * 0.35, curve: (r() - 0.5) * T.bladeCurve,
+          w: T.bladeWidth * (0.67 + r() * 0.67) * SG, mat: GRASS[r() * GRASS.length | 0], delay: rho * 0.5 + r() * 0.2,
+        });
+      }
+      bridges.set(key, br = { a, b, blades });
+      return br;
+    }
+    function drawBridges() {
+      // each established plant joins its nearest established neighbour, if it's close enough
+      const est = plants.filter(p => p.g * p.fade >= PERSIST), alive = new Set(plants), pairs = new Set();
+      for (const a of est) {
+        let best = null, bd = (T.joinDist * a.s) ** 2;
+        for (const b of est) { if (b === a) continue; const d = (b.x - a.x) ** 2 + (b.y - a.y) ** 2; if (d < bd) { bd = d; best = b; } }
+        if (best) pairs.add(bridgeOf(a, best));
+      }
+      for (const [k, br] of bridges) if (!alive.has(br.a) || !alive.has(br.b)) bridges.delete(k);
+      for (const br of pairs) {
+        const { a, b } = br, gb = clamp((Math.min(a.g * a.fade, b.g * b.fade) - PERSIST) / 1.2);
+        if (gb <= 0) continue;
+        for (const bl of br.blades) {
+          const gr = easeOut(clamp((gb * 1.5 - bl.delay) / 0.6));
+          if (gr <= 0) continue;
+          const len = bl.len * gr, n = 4;
+          let x = bl.x, y = bl.y;
+          const z = y / Math.max(1, H) + 0.0012;
+          for (let i = 0; i < n; i++) {
+            const s = (i + 1) / n, ang = bl.lean + bl.curve * s * s;
+            const nx = x + Math.sin(ang) * len / n, ny = y - Math.cos(ang) * len / n;
+            splatSeg(x, y, nx, ny, bl.w * (1 - i / n * T.bladeTaper), bl.w * (1 - s * T.bladeTaper), z, bl.mat);
+            x = nx; y = ny;
+          }
+        }
+      }
+    }
+
+    // ---------- butterflies ----------
+    // linger ~2s past a full bloom and one flies in; no two out at once share a species
+    const BFLY_AT = 6.2 + 2 * GROW;
+    let butterflies = [];
+
+    function pickSpecies() {
+      const taken = new Set(butterflies.filter(b => b.state !== "out").map(b => b.sp.name));
+      const pick = a => a[Math.random() * a.length | 0];
+      const free = SPECIES.filter(sp => !taken.has(sp.name));
+      if (free.length) return pick(free);
+      // every species is out already: swap colours between the wing patterns (a pink swallowtail, a lime cabbage white...)
+      const mixes = [];
+      for (const tpl of SPECIES) for (const col of SPECIES) {
+        const name = col.name + " / " + tpl.name;
+        if (tpl !== col && !taken.has(name)) mixes.push({ ...tpl, name, base: col.base });
+      }
+      return mixes.length ? pick(mixes) : pick(SPECIES);
+    }
+
+    function spawnButterfly(p) {
+      const u = bflyU(p.s), side = Math.random() < 0.5 ? -1 : 1;
+      const b = {
+        p, u, sp: pickSpecies(), t: 0, state: "in", dur: 2.6, ph: Math.random() * 6.28, flap: 1, pos: null,
+        from: [side < 0 ? -u * 3 : W + u * 3, clamp(p.perch[1] - 60 - Math.random() * H * 0.3, 20, H)],
+      };
+      p.bfly = b; butterflies.push(b);
+    }
+
+    const bflyU = s => 22 * 1.7 * s * T.bflySize;
+    const perchOf = b => [b.p.perch[0], b.p.perch[1] - b.u * 0.1];
+    // side-on, a wingbeat sweeps from straight up (1) down to nearly edge-on, so the wing shape stays readable
+    const flapAt = (t, ph = 0) => 0.55 + 0.45 * Math.cos(t * 12 + ph);
+
+    function updateButterflies(real) {
+      for (let i = butterflies.length - 1; i >= 0; i--) {
+        const b = butterflies[i];
+        b.t += real;
+        if (b.state === "hover") { b.flap = T.wingPose > 0.02 ? T.wingPose : flapAt(b.t, b.ph); continue; }   // tuner specimens
+        const leave = () => {
+          b.from = b.pos || b.from;
+          b.to = [b.from[0] < W / 2 ? -b.u * 4 : W + b.u * 4, b.from[1] - H * 0.4];
+          b.state = "out"; b.t = 0; b.dur = 1.6;
+          b.p.bflyWait = now + 1.6 + T.returnAfter;   // gap before the next visitor
+        };
+        if (b.state !== "out" && (b.p.dying || !b.p.perch || !plants.includes(b.p))) leave();
+        if (b.state === "in") {
+          const e = clamp(b.t / b.dur), k = easeInOut(e), T = perchOf(b);
+          const cx = (b.from[0] + T[0]) / 2, cy = Math.min(b.from[1], T[1]) - 70;
+          b.pos = [bez(b.from[0], cx, T[0], k), bez(b.from[1], cy, T[1], k) + Math.sin(b.t * 7 + b.ph) * b.u * 0.5 * (1 - k)];
+          b.dir = T[0] >= b.from[0] ? 1 : -1;
+          b.flap = lerp(flapAt(b.t, b.ph), 1, clamp((e - 0.8) / 0.2));
+          if (e >= 1) { b.state = "perch"; b.pos = T; b.flap = 1; b.t = 0; }
+        } else if (b.state === "perch") {
+          // a slow open-and-close while it sits, then off it goes
+          b.pos = perchOf(b);
+          b.flap = 1 - T.perchFlap * (0.5 - 0.5 * Math.cos(b.t * 4.2));
+          if (!b.pinned && b.t >= T.perchStay) leave();
+        } else {
+          const e = clamp(b.t / b.dur), k = e * e;
+          b.pos = [lerp(b.from[0], b.to[0], k), lerp(b.from[1], b.to[1], k) + Math.sin(b.t * 7) * b.u * 0.4];
+          b.flap = flapAt(b.t, b.ph);
+          b.dir = b.to[0] >= b.from[0] ? 1 : -1;
+          if (e >= 1) { butterflies.splice(i, 1); if (b.p.bfly === b) b.p.bfly = null; }
+        }
+      }
+    }
+
+    // seen from the side: body level, wings rising from the thorax, head and antennae leading
+    function drawButterfly(b) {
+      const [x, y] = b.pos, u = b.u, S = b.sp, f = b.flap, d = b.dir || 1, z = 3;
+      const root = [x + d * 0.06 * u, y - 0.02 * u];                 // thorax, where the wings hinge
+      const fold = { sy: f, oy: root[1], zh: 0.000001 };
+      const O = { ...fold, outline: true, dome: 0.7 }, P = { ...fold, dome: 0.7 };
+      const at = (w, lx, ly) => [w.cx + Math.cos(w.rot) * lx - Math.sin(w.rot) * ly, w.cy + Math.sin(w.rot) * lx + Math.cos(w.rot) * ly];
+      const foldY = py => root[1] + (py - root[1]) * f;
+      const wing = (ang, a, bw, back, zw) => {
+        const rot = d > 0 ? ang : Math.PI - ang;
+        const bx = root[0] - d * back;
+        return { a, b: bw, rot, z: zw, cx: bx + Math.cos(rot) * a * 0.92, cy: root[1] + Math.sin(rot) * a * 0.92 };
+      };
+      // far pair sits a little further back and lower, so the two sides read as a slightly open V
+      for (const far of [true, false]) {
+        const zw = far ? z - 0.002 : z, spread = far ? T.wingSpread * DEG : 0;
+        const wings = [
+          { ...wing(-Math.PI / 2 - T.hindTilt * DEG - spread, T.hindLen * u, T.hindWidth * u, 0.12 * u, zw), fore: false },          // hindwing, up and back
+          { ...wing(-Math.PI / 2 + T.foreTilt * DEG - spread, T.foreLen * u, T.foreWidth * u, 0, zw + 0.0005), fore: true },       // forewing, up and a touch forward
+        ];
+        for (const w of wings) {
+          if (S.tails && !w.fore) {
+            const [tx, ty] = at(w, w.a * 0.85, 0), [ex, ey] = at(w, w.a * 1.35, w.b * 0.15 * d);
+            splatSeg(tx, foldY(ty), ex, foldY(ey), 0.05 * u, 0.03 * u, w.z - 0.0001, M.wingDark);
+          }
+          if (S.edge) {
+            splatEll(w.cx, w.cy, w.a, w.b, w.rot, w.z, M.wingDark, O);
+            const [ix, iy] = at(w, -w.a * 0.08, 0);
+            splatEll(ix, iy, w.a * 0.88, w.b * 0.8, w.rot, w.z + 0.0001, S.base, P);
+          } else {
+            splatEll(w.cx, w.cy, w.a, w.b, w.rot, w.z, S.base, O);
+          }
+          if (far) continue;   // markings only on the near side
+          const zz = w.z + 0.0002;
+          if (w.fore) {
+            if (S.band) { const [qx, qy] = at(w, w.a * 0.18, 0); splatEll(qx, qy, w.b * 0.66, w.a * 0.15, w.rot + Math.PI / 2, zz, M[S.band], P); }
+            if (S.stripes) for (const t of [-0.32, 0.22]) { const [qx, qy] = at(w, w.a * t, 0); splatEll(qx, qy, w.b * 0.7, w.a * 0.07, w.rot + Math.PI / 2, zz, M.wingDark, P); }
+            if (S.tipDots) { const [qx, qy] = at(w, w.a * 0.66, 0); splatEll(qx, qy, w.a * 0.22, w.b * 0.32, w.rot, zz, M[S.tipDots], P); }
+          }
+          if (S.rimSpots) for (const th of [-0.7, 0, 0.7]) {
+            const [qx, qy] = at(w, Math.cos(th) * w.a * 0.9, Math.sin(th) * w.b * 0.86), r = 0.06 * u;
+            splatEll(qx, qy, r, r, 0, zz + 0.0001, M.wingWhite, P);
+          }
+        }
+      }
+      // body, head, antennae, and legs when it has landed
+      const zb = z + 0.003;
+      splatSeg(x - d * 0.5 * u, y + 0.06 * u, x + d * 0.36 * u, y - 0.02 * u, 0.06 * u, 0.085 * u, zb, M.wingDark);
+      splatEll(x + d * 0.44 * u, y - 0.05 * u, 0.09 * u, 0.09 * u, 0, zb + 0.0001, M.wingDark, { dome: 1 });
+      const hx = x + d * 0.48 * u, hy = y - 0.1 * u;
+      const ak = T.antenna / 0.34;
+      if (ak > 0.03) for (const k of [0, 1]) {
+        const ex = hx + d * (0.3 + k * 0.08) * u * ak, ey = hy - (0.34 - k * 0.06) * u * ak;
+        splatSeg(hx, hy, ex, ey, 0.012 * u, 0.012 * u, zb, M.wingDark);
+        splatEll(ex, ey, 0.035 * u, 0.035 * u, 0, zb, M.wingDark, { dome: 1 });
+      }
+      if (b.state === "perch") for (const k of [-1, 0, 1]) {
+        const lx = x + d * k * 0.14 * u;
+        splatSeg(lx, y + 0.06 * u, lx + d * k * 0.06 * u, y + 0.2 * u, 0.012 * u, 0.012 * u, zb, M.wingDark);
+      }
+    }
+
+    // ---------- pointer ----------
+    const ptr = { x: 0, y: 0, on: false };
+    let active = null;
+
+    function setPtr(e) { ptr.x = e.clientX; ptr.y = e.clientY; }
+    canvas.addEventListener("pointermove", e => {
+      setPtr(e);
+      ptr.on = e.pointerType === "mouse" || e.pointerType === "pen" ? true : (e.buttons & 1) === 1;
+    });
+    canvas.addEventListener("pointerdown", e => { setPtr(e); ptr.on = true; try { canvas.setPointerCapture(e.pointerId); } catch {} });
+    canvas.addEventListener("pointerup", e => { if (e.pointerType !== "mouse") ptr.on = false; });
+    canvas.addEventListener("pointercancel", () => { ptr.on = false; });
+    canvas.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") ptr.on = false; });
+    document.addEventListener("mouseleave", () => { ptr.on = false; });
+    window.addEventListener("blur", () => { ptr.on = false; });
+
+    function nearest(x, y, r) {
+      let best = null, bd = r * r;
+      for (const p of plants) {
+        if (p.dying) continue;
+        const d = (p.ax - x) ** 2 + (p.ay - y) ** 2;
+        if (d <= bd) { bd = d; best = p; }
+      }
+      return best;
+    }
+
+    // ---------- loop ----------
+    const ASCII = ".:-=+*#%@";
+    const DIR = ["", "|", "/", "\\", "-"];
+    let last = performance.now();
+    let hinted = true;
+
+    function frame(ts) {
+      const real = Math.min(0.5, (ts - last) / 1000); last = ts;   // real time, so slow frames don't slow growth
+      now = ts / 1000;
+
+      // who's growing
+      active = null;
+      if (ptr.on && !TUNE_MODE) {
+        active = nearest(ptr.x, ptr.y, R_DWELL);
+        if (!active) { active = makePlant(ptr.x, ptr.y); plants.push(active); }
+        active.g = Math.min(12, active.g + real * GROW);
+        active.last = now;
+        active.fade = Math.min(1, active.fade + real * 4);
+      }
+
+      for (let i = plants.length - 1; i >= 0; i--) {
+        const p = plants[i];
+        if (p.pinned) continue;   // tuner specimens hold still
+        if (p !== active && !p.dying && p.g < 0.5) p.g = Math.min(0.5, p.g + real * 2.5);   // fresh tufts finish sprouting
+        if (p.dying) p.fade -= real * 1.5;
+        else if (p !== active && p.g < PERSIST && now - p.last > 0.3) p.fade -= real / 0.4;
+        if (p.fade <= 0) plants.splice(i, 1);
+      }
+      if (plants.length > 360) plants.splice(plants.findIndex(p => p.g < PERSIST), 1);
+      if (active && !active.bfly && active.perch && active.g >= BFLY_AT && now >= (active.bflyWait || 0)) spawnButterfly(active);
+      plants.sort((a, b) => a.y - b.y);
+
+      if (hinted && plants.length) { hinted = false; hintEl.classList.add("gone"); }
+
+      // raster
+      Mb.fill(-1); Zb.fill(-1e9);
+      for (const p of plants) drawPlant(p);
+      drawBridges();
+      updateButterflies(real);
+      for (const b of butterflies) if (b.pos) drawButterfly(b);
+
+      ctx.setTransform(dpr * Zm, 0, 0, dpr * Zm, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (mode === "ascii") drawAscii(); else if (mode === "onebit") drawOneBit(); else if (mode === "dots") drawDots(); else drawDither();
+      requestAnimationFrame(frame);
+    }
+
+    function drawAscii() {
+      while (buckets.length < MATS.length * STEPS) buckets.push([]);
+      for (const b of buckets) b.length = 0;
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const k = j * cols + i, m = Mb[k];
+          if (m < 0) continue;
+          const L = clamp(Math.pow(Math.max(0, Lb[k]), 0.8) * 1.08);   // glyphs need a little more punch than pixels
+          const bay = BAYER[(i & 3) | ((j & 3) << 2)];
+          const ci = clamp(Math.round(L * (STEPS - 1) + bay * 3), 0, STEPS - 1);
+          const h = Hb[k];
+          let chr;
+          if (h === 0) chr = ASCII[clamp(Math.floor(L * ASCII.length + bay * 0.7), 0, ASCII.length - 1)];
+          else chr = L < 0.13 + bay * 0.1 ? ((i + j) & 1 ? "." : ",") : DIR[h];
+          buckets[m * STEPS + ci].push(i * cw, j * ch, chr);
+        }
+      }
+      ctx.font = `${FONT_PX}px ${FONT}`;
+      ctx.textBaseline = "middle";
+      const yo = ch * 0.5;
+      for (let key = 0; key < buckets.length; key++) {
+        const b = buckets[key];
+        if (!b.length) continue;
+        const mm = MATS[(key / STEPS) | 0];
+        ctx.fillStyle = (mono ? mm.monoCss : mm.css)[key % STEPS];
+        for (let n = 0; n < b.length; n += 3) ctx.fillText(b[n + 2], b[n], b[n + 1] + yo);
+      }
+    }
+
+    const INK = [26, 24, 22];
+    // flat colour, no blending: depth comes from dithering between three shades of each colour
+    // (in black & white it becomes true 1-bit: ink or paper)
+    // what one 1-bit cell shows: an outline is always the deepest shade (or black);
+    // inside a shape it's two shades of the colour, or ink-or-paper in black & white
+    function oneBitColour(k, i, j) {
+      const m = Mb[k];
+      if (m < 0) return null;
+      const bay = BAYER[(i & 3) | ((j & 3) << 2)], edge = Hb[k] === 6, L = clamp(Lb[k]);
+      if (mono) {
+        if (edge) return INK;
+        const tone = MATS[m].tone[Math.round(L * (STEPS - 1))];
+        return tone * 1.25 - 0.1 < bay + 0.5 ? INK : null;
+      }
+      const sh = MATS[m].shades;
+      if (edge) return sh[0];
+      if (L < T.dark) return sh[0];
+      return sh[L * 1.05 + bay * 0.9 > 1.12 - T.light ? 2 : 1];
+    }
+
+    function drawOneBit() {
+      const d = img.data;
+      d.fill(0);
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const k = j * cols + i, c = oneBitColour(k, i, j);
+          if (!c) continue;
+          const o = k * 4;
+          d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+        }
+      }
+      offCtx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, cols * cw, rows * ch);
+    }
+
+    // the same 1-bit decisions, but every cell is a round dot instead of a square
+    function drawDots() {
+      const groups = new Map();
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const k = j * cols + i, c = oneBitColour(k, i, j);
+          if (!c) continue;
+          let g = groups.get(c);
+          if (!g) groups.set(c, g = []);
+          g.push(i, j);
+        }
+      }
+      const r = cw * T.dotSize;
+      for (const [c, g] of groups) {
+        ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
+        ctx.beginPath();
+        for (let n = 0; n < g.length; n += 2) {
+          const x = (g[n] + 0.5) * cw, y = (g[n + 1] + 0.5) * ch;
+          ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+    }
+
+    function drawDither() {
+      const d = img.data;
+      d.fill(0);
+      for (let j = 0; j < rows; j++) {
+        for (let i = 0; i < cols; i++) {
+          const k = j * cols + i, m = Mb[k];
+          if (m < 0) continue;
+          const L = clamp(Lb[k]);
+          const q = clamp(Math.floor(L * 4 + 0.5 + BAYER[(i & 3) | ((j & 3) << 2)]), 0, 4);
+          const c = (mono ? MATS[m].monoRgba : MATS[m].rgba)[DITHER_LEVELS[q]];
+          const o = k * 4;
+          d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = 255;
+        }
+      }
+      offCtx.putImageData(img, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, cols * cw, rows * ch);
+    }
+
+    // ---------- controls ----------
+    const modeBtns = document.querySelectorAll("[data-mode]");
+    function setMode(m) {
+      mode = m;
+      modeBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m)));
+      layout();
+    }
+    modeBtns.forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+    const monoBtn = document.getElementById("mono");
+    function setMono(v) { mono = v; monoBtn.setAttribute("aria-pressed", String(v)); document.body.classList.toggle("mono", v); }
+    monoBtn.addEventListener("click", () => setMono(!mono));
+    function clearAll() { for (const p of plants) p.dying = true; }
+    document.getElementById("clear").addEventListener("click", clearAll);
+    window.addEventListener("keydown", e => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea")) return;
+      if (e.key === "c" || e.key === "C") clearAll();
+      if (e.key === "b" || e.key === "B") setMono(!mono);
+      if (e.key === "d" || e.key === "D") { const order = ["ascii", "dither", "onebit", "dots"]; setMode(order[(order.indexOf(mode) + 1) % order.length]); }
+    });
+
+    // ---------- tuner (?tune): every piece held still, with a slider for each shape value ----------
+    let seedBase = 1, round = 0, tuneEl = null;
+    const changed = k => Math.abs(T[k] - TUNE_DEFAULTS[k]) > 1e-9;
+    function stageRect() {
+      const wide = innerWidth > 720;
+      const w = wide ? innerWidth - 340 : innerWidth, h = wide ? innerHeight : innerHeight * 0.54;
+      return { x: 0, y: 52 / Zm, w: w / Zm, h: Math.max(60, h - 52 - 96) / Zm };
+    }
+    function rebuild() {
+      plants = []; butterflies = [];
+      const st = stageRect(), S = plantScale(), SG = S * 1.15, u = bflyU(S);
+      // top: every butterfly side-on, in rows if the stage is narrow
+      const per = Math.max(1, Math.min(SPECIES.length, Math.floor(st.w / (u * 2.4))));
+      SPECIES.forEach((sp, k) => {
+        const row = Math.floor(k / per), col = k % per, inRow = Math.min(per, SPECIES.length - row * per);
+        butterflies.push({ sp, u, state: "hover", t: 0, ph: k * 0.9, flap: 1, dir: 1,
+          pos: [st.x + st.w * (col + 0.5) / inRow - u * 0.15, st.y + u * 1.2 + row * u * 2.3] });
+      });
+      // bottom: a row of flowers, plus a patch of grass on its own
+      const need = Math.max(30, T.bladeSpread * SG * 2.1, T.daisySize * 1.7 * S * 2.3 * T.daisyPetalLen);
+      const specs = [["daisy", 0], ["tulip", 0], [null, 0], ["daisy", 2], ["tulip", 3], ["tulip", 4]];
+      const n = clamp(Math.floor(st.w / need), 2, specs.length);
+      const ground = st.y + st.h - 16 * SG;
+      specs.slice(0, n).forEach(([type, mi], i) => {
+        const p = makePlant(st.x + st.w * (i + 0.5) / n, ground, { seed: seedBase * 97 + i, type: type || "daisy", mat: mi + round });
+        p.pinned = true; p.g = type ? T.growth : Math.min(T.growth, 1.9);
+        plants.push(p);
+        // the later daisy and tulip get a butterfly sitting on them, so you can see it landed
+        if (type && i >= 3 && T.growth >= 6.2) {
+          const b = { p, u, sp: SPECIES[(round + i) % SPECIES.length], t: 0, state: "perch", ph: i, flap: 1, pos: null, dir: i % 2 ? 1 : -1, pinned: true };
+          p.bfly = b; butterflies.push(b);
+        }
+      });
+    }
+    function initTuner() {
+      document.body.classList.add("tuning");
+      hinted = false;
+      const el = tuneEl = document.createElement("aside");
+      el.className = "tune"; el.setAttribute("aria-label", "Tune the shapes");
+      el.innerHTML = `<h2>Tune</h2>
+        <p class="lede">Every piece of Linger, held still. Changes save in this browser and show on the main page here too. Click a red label to reset it.</p>
+        <div class="acts">
+          <button type="button" data-act="copy">copy values</button>
+          <button type="button" data-act="reroll">reroll</button>
+          <button type="button" data-act="reset">reset all</button>
+          <a href="${location.pathname}" target="_blank" rel="noopener">try it live ↗</a>
+        </div>`;
+      let sec = null;
+      for (const t of TUNE) {
+        if (!Array.isArray(t)) {
+          sec = document.createElement("details"); sec.open = true;
+          sec.innerHTML = `<summary>${t.group.toLowerCase()}</summary>`; el.append(sec); continue;
+        }
+        const [k, , min, max, step, label, note] = t;
+        const row = document.createElement("div");
+        row.className = "row"; row.dataset.k = k;
+        row.innerHTML = `<label for="t-${k}">${label}</label>
+          <input type="number" step="${step}" aria-label="${label}, value">
+          <input type="range" id="t-${k}" min="${min}" max="${max}" step="${step}">
+          ${note ? `<small>${note}</small>` : ""}`;
+        const [num, rng] = row.querySelectorAll("input");
+        rng.addEventListener("input", () => setT(k, +rng.value));
+        num.addEventListener("change", () => { if (num.value !== "" && Number.isFinite(+num.value)) setT(k, +num.value); else sync(); });
+        row.querySelector("label").addEventListener("click", e => { if (changed(k)) { e.preventDefault(); setT(k, TUNE_DEFAULTS[k]); } });
+        sec.append(row);
+      }
+      const out = document.createElement("details"); out.open = true;
+      out.innerHTML = `<summary>changed values</summary><textarea readonly spellcheck="false" aria-label="Changed values"></textarea>`;
+      el.append(out);
+      el.addEventListener("click", e => {
+        const a = e.target.closest("[data-act]")?.dataset.act;
+        if (a === "reroll") { seedBase++; round++; rebuild(); }
+        if (a === "reset") { for (const k in TUNE_DEFAULTS) if (!VIEW_KEYS.has(k)) T[k] = TUNE_DEFAULTS[k]; save(); sync(); layout(); rebuild(); }
+        if (a === "copy") {
+          const btn = e.target.closest("button"), ta = el.querySelector("textarea");
+          const done = () => { btn.textContent = "copied ✓"; setTimeout(() => btn.textContent = "copy values", 1400); };
+          (navigator.clipboard?.writeText(ta.value) || Promise.reject()).then(done, () => { ta.focus(); ta.select(); });
+        }
+      });
+      document.body.append(el);
+      sync();
+      setMode("dots");
+    }
+    function setT(k, v) {
+      T[k] = Math.round(v * 1e4) / 1e4;
+      save(); sync(k);
+      if (k === "zoom" || k === "dotCell" || k === "pixelCell") layout();
+      rebuild();
+    }
+    function save() {
+      const o = {};
+      for (const k in T) if (changed(k)) o[k] = T[k];
+      try { localStorage.setItem(TUNE_KEY, JSON.stringify(o)); } catch {}
+    }
+    function sync(only) {
+      if (!tuneEl) return;
+      for (const row of tuneEl.querySelectorAll(".row")) {
+        const k = row.dataset.k;
+        if (only && k !== only) continue;
+        const [num, rng] = row.querySelectorAll("input");
+        if (document.activeElement !== num) num.value = T[k];
+        rng.value = T[k];
+        row.classList.toggle("changed", changed(k));
+      }
+      const o = {};
+      for (const k in T) if (!VIEW_KEYS.has(k) && changed(k)) o[k] = T[k];
+      tuneEl.querySelector("textarea").value = Object.keys(o).length ? JSON.stringify(o, null, 1) : "nothing changed yet";
+    }
+
+    window.addEventListener("resize", () => { layout(); if (TUNE_MODE) rebuild(); });
+    layout();
+    if (TUNE_MODE) { initTuner(); rebuild(); }
+    (document.fonts?.load(`${FONT_PX}px "JetBrains Mono"`) || Promise.resolve()).then(() => { if (mode === "ascii") layout(); });
+    requestAnimationFrame(frame);
+  })();
+  </script>
+</body>
+</html>
