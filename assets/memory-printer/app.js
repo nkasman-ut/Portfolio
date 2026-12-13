@@ -1,3 +1,5 @@
+import { encodeGif } from "./gif.js";
+
 const defaultQuestions = [
   {
     text: "Describe a fond memory. Where were you? Who were you with?",
@@ -32,7 +34,7 @@ const instructionKicker = document.querySelector("#instructionKicker");
 const instructionText = document.querySelector("#instructionText");
 const instructionHelper = document.querySelector("#instructionHelper");
 const einkPreview = document.querySelector("#einkPreview");
-const einkImage = document.querySelector("#einkImage");
+const einkCanvas = document.querySelector("#einkCanvas");
 const saveLink = document.querySelector("#saveLink");
 
 const memoryProgress = document.querySelector("#memoryProgress");
@@ -239,6 +241,7 @@ async function generateMemory() {
   instructionHelper.textContent = "";
   saveLink.hidden = true;
   einkPreview.hidden = true;
+  stopFlipbook();
 
   const stopProgress = startProgressBar(35000);
 
@@ -262,9 +265,8 @@ async function generateMemory() {
     instructionText.innerHTML = "Here it is.";
     instructionHelper.textContent = "";
     if (result.imageUrl) {
-      einkImage.src = result.imageUrl;
+      await showFlipbook(result.imageUrl);
       einkPreview.hidden = false;
-      saveLink.href = result.imageUrl;
       saveLink.hidden = false;
     }
   } catch (error) {
@@ -274,6 +276,125 @@ async function generateMemory() {
     instructionText.innerHTML = "";
     instructionHelper.textContent = error?.message || "We couldn't make your memory this time. You can try again or begin a new one.";
   }
+}
+
+// ---- Flipbook ----
+// The server returns one 3x2 sheet of six stop-motion frames. We cut it into
+// frames and play them forward then backward (1-6-1) at stop-motion speed.
+
+const GRID_COLS = 3;
+const GRID_ROWS = 2;
+const FRAME_SIZE = 512;
+const FRAME_MS = 300;            // ~3 frames a second; 10 steps = a 3 s loop
+const CELL_INSET = 0.025;        // trim each cell's edges in case the model drew gutters
+const PING_PONG = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let flipFrames = [];
+let flipRaf = 0;
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("We couldn't open your memory. Please try again."));
+    img.src = src;
+  });
+}
+
+function sliceFrames(img) {
+  const cellW = img.naturalWidth / GRID_COLS;
+  const cellH = img.naturalHeight / GRID_ROWS;
+  const insetX = cellW * CELL_INSET;
+  const insetY = cellH * CELL_INSET;
+  const frames = [];
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const frame = document.createElement("canvas");
+      frame.width = frame.height = FRAME_SIZE;
+      frame.getContext("2d").drawImage(
+        img,
+        col * cellW + insetX, row * cellH + insetY, cellW - 2 * insetX, cellH - 2 * insetY,
+        0, 0, FRAME_SIZE, FRAME_SIZE
+      );
+      frames.push(frame);
+    }
+  }
+  return frames;
+}
+
+async function showFlipbook(src) {
+  stopFlipbook();
+  flipFrames = sliceFrames(await loadImage(src));
+  einkCanvas.width = einkCanvas.height = FRAME_SIZE;
+  const ctx = einkCanvas.getContext("2d");
+  const draw = (i) => ctx.drawImage(flipFrames[i], 0, 0);
+
+  draw(0);
+  if (reduceMotion.matches) return;
+
+  const start = performance.now();
+  let shown = 0;
+  const tick = (now) => {
+    flipRaf = requestAnimationFrame(tick);
+    // rAF timestamps can land slightly before `start`; clamp so the index never goes negative.
+    const elapsed = Math.max(0, now - start);
+    const step = PING_PONG[Math.floor(elapsed / FRAME_MS) % PING_PONG.length];
+    if (step !== shown) { draw(step); shown = step; }
+  };
+  flipRaf = requestAnimationFrame(tick);
+}
+
+function stopFlipbook() {
+  cancelAnimationFrame(flipRaf);
+  flipRaf = 0;
+  flipFrames = [];
+  einkCanvas.getContext("2d").clearRect(0, 0, einkCanvas.width, einkCanvas.height);
+  clearSaveLink();
+}
+
+// 16 grays keep the dither crisp and the file small.
+const GIF_PALETTE = Array.from({ length: 16 }, (_, i) => [i * 17, i * 17, i * 17]);
+
+function frameToIndices(frame) {
+  const { data } = frame.getContext("2d").getImageData(0, 0, FRAME_SIZE, FRAME_SIZE);
+  const indices = new Uint8Array(FRAME_SIZE * FRAME_SIZE);
+  for (let p = 0, i = 0; i < indices.length; i++, p += 4) {
+    const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    indices[i] = Math.round(lum / 17);
+  }
+  return indices;
+}
+
+function flipbookGif() {
+  const unique = flipFrames.map(frameToIndices);
+  const bytes = encodeGif({
+    width: FRAME_SIZE,
+    height: FRAME_SIZE,
+    palette: GIF_PALETTE,
+    frames: PING_PONG.map((i) => unique[i]),
+    delayCs: Math.round(FRAME_MS / 10),
+  });
+  return new Blob([bytes], { type: "image/gif" });
+}
+
+saveLink.addEventListener("click", (event) => {
+  if (saveLink.getAttribute("href")) return; // already built; let the browser download it
+  event.preventDefault();
+  if (!flipFrames.length) return;
+  saveLink.textContent = "saving...";
+  // Let "saving..." paint before the encode blocks the main thread.
+  setTimeout(() => {
+    saveLink.href = URL.createObjectURL(flipbookGif());
+    saveLink.textContent = "keep it";
+    saveLink.click();
+  }, 30);
+});
+
+function clearSaveLink() {
+  const href = saveLink.getAttribute("href");
+  if (href) URL.revokeObjectURL(href);
+  saveLink.removeAttribute("href");
 }
 
 answerForm.addEventListener("submit", async (event) => {
@@ -342,9 +463,8 @@ resetButton.addEventListener("click", () => {
   questions = defaultQuestions.map(q => ({ ...q }));
   resultPanel.hidden = true;
   einkPreview.hidden = true;
-  einkImage.removeAttribute("src");
+  stopFlipbook();
   saveLink.hidden = true;
-  saveLink.removeAttribute("href");
   interview.hidden = false;
   renderQuestion();
 });

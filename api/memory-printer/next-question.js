@@ -12,7 +12,7 @@ const {
 const PER_IP_LIMIT = 40;       // adaptive questions per visitor...
 const PER_IP_WINDOW = 60 * 60; // ...per hour
 
-const SYSTEM = `You are guiding a quiet, intimate interview for a memory exhibition. The goal is to gather just enough to generate a vertical four-panel woodcut or linocut illustration — high contrast, not overly detailed. Each panel needs something to work with: a place, a presence, a detail, a feeling.
+const SYSTEM = `You are guiding a quiet, intimate interview for a memory exhibition. The goal is to gather just enough to make a short looping stop-motion animation of one close detail from the memory, in high-contrast black-and-white dither. It needs a place, one detail that could move (hands, steam, light, fabric, water), and what surrounds it.
 
 From the answers so far, deduce what you still need to know to make a compelling image. Only ask what is genuinely missing. If the next question is already answered, return null.
 

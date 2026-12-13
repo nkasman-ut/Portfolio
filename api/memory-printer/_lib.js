@@ -60,29 +60,32 @@ function cleanAnswers(raw) {
 
 const DITHERED = `Black and white pixel dithering, Bayer matrix ordered dither pattern, high contrast, chunky square pixels, two-tone only, no gradients — halftone achieved purely through pixel density and arrangement, retro digital aesthetic.`;
 
-const SHARED_RULES = `No faces, no detailed figures, no text, no color. Black and white only. The image will be displayed on a 400x300 pixel e-ink screen.`;
+const SHARED_RULES = `No faces, no text, no numbers, no color. Black and white only.`;
 
+// The page cuts this sheet into a 3x2 grid of square frames and plays them
+// forward then backward (1-6-1), so frame 6 only has to hand back to frame 5.
 function buildGenerationPrompt(answers) {
   const place = answers[0]?.answer || 'an unnamed place';
   const detail = answers[1]?.answer || 'one small detail';
   const surroundings = answers[2]?.answer || 'the surrounding light and objects';
 
-  return `A wide horizontal rectangular panel divided into exactly 2 equal panels side by side. Landscape orientation.
+  return `A stop-motion animation sprite sheet: exactly 6 consecutive frames of one short movement, arranged in a grid of 3 columns and 2 rows, read left to right, then top to bottom. Landscape sheet, every frame an equal square.
 
-Style: ${DITHERED}
+Style: ${DITHERED} Handmade stop-motion feel.
 
 ${SHARED_RULES}
 
 Memory content:
 - Place: ${place}
-- A vivid detail from the memory: ${detail}
+- The detail to animate: ${detail}
 - The surrounding environment: ${surroundings}
 
-Panel layout:
-- Panel 1 (left): the place itself — architecture, landscape, light, the room or space as it felt
-- Panel 2 (right): a close detail or texture from the memory — an object, a surface, a quality of light
+Animation:
+- Every frame is the same close-up of the detail, from the exact same fixed camera position, framing and lighting. The place and surroundings appear only as background, light and texture behind it.
+- Only the moving part changes between frames. Choose the gentlest motion that naturally belongs to the detail: hands working, steam rising, light flickering, fabric stirring, water rippling, leaves moving.
+- Frames 1 to 6 advance one continuous motion in small, even steps, so that playing them forward and then backward makes a smooth loop.
 
-Both panels must be fully visible and completely contained within the frame. Each panel is 200x300 pixels. Together they fill the full 400x300 display — no white border, no margin, no overflow, nothing cropped. No text. Exactly 2 panels, both complete.`;
+Layout: all 6 frames fill the sheet edge to edge. No gutters, no borders, no dividing lines, no margins, no frame numbers, no captions. Exactly 6 frames, all complete, nothing cropped.`;
 }
 
 module.exports = {

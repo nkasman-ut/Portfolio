@@ -341,12 +341,12 @@ button:disabled {
   justify-content: center;
 }
 
-.eink-preview img {
+.eink-preview canvas {
+  display: block;
   width: 100%;
-  max-width: 600px;
+  max-width: 440px;
   height: auto;
-  aspect-ratio: 3 / 2;
-  object-fit: contain;
+  aspect-ratio: 1 / 1;
   background: #fff;
   border: 1px solid var(--line);
   image-rendering: pixelated;
