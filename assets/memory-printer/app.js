@@ -312,7 +312,12 @@ function sliceFrames(img) {
     for (let col = 0; col < GRID_COLS; col++) {
       const frame = document.createElement("canvas");
       frame.width = frame.height = FRAME_SIZE;
-      frame.getContext("2d").drawImage(
+      const ctx = frame.getContext("2d");
+      // The model's WebP comes back slightly translucent everywhere. Flatten it onto
+      // paper white, or each frame would blend into the one drawn before it.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, FRAME_SIZE, FRAME_SIZE);
+      ctx.drawImage(
         img,
         col * cellW + insetX, row * cellH + insetY, cellW - 2 * insetX, cellH - 2 * insetY,
         0, 0, FRAME_SIZE, FRAME_SIZE
