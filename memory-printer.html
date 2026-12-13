@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Memory Printer · Nathalia Kasman</title>
-    <meta name="description" content="Describe a fond memory and receive a dithered black-and-white image of it.">
+    <meta name="description" content="Describe a fond memory and receive a small looping stop-motion of it, in dithered black and white.">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon/favicon-16x16.png">
     <link rel="apple-touch-icon" href="/assets/favicon/apple-touch-icon.png">
@@ -18,7 +18,8 @@
     <main class="shell">
       <section class="interview" aria-live="polite">
         <div class="prompt-stack">
-          <h1 id="questionText">Describe a fond memory. Where were you? Who were you with?</h1>
+          <h1 id="questionText">Describe a fond memory.
+Where were you? Who were you with?</h1>
         </div>
 
         <form id="answerForm" class="answer-form">
@@ -52,19 +53,12 @@
           <p class="instruction-helper" id="instructionHelper"></p>
         </div>
 
-        <div id="memoryProgress" class="memory-progress" hidden>
-          <div class="progress-bar-track">
-            <div id="progressFill" class="progress-bar-fill"></div>
-          </div>
-          <p id="progressLabel" class="progress-label"></p>
-        </div>
-
         <div id="einkPreview" class="eink-preview" hidden>
-          <img id="einkImage" alt="Your memory, drawn as a two-panel dithered black-and-white image" />
+          <canvas id="einkCanvas" role="img" aria-label="Your memory, as a looping stop-motion animation in dithered black and white"></canvas>
         </div>
 
         <div class="actions">
-          <a id="saveLink" class="button-link secondary" download="memory.webp" hidden>keep it</a>
+          <a id="saveLink" class="button-link secondary" download="memory.gif" hidden>keep it</a>
           <button id="resetButton" type="button">begin again</button>
         </div>
       </section>

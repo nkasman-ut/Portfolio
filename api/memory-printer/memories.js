@@ -1,7 +1,8 @@
 // POST /api/memory-printer/memories   body { answers: [{ question, answer }, ...] }
 //   -> { imageUrl: "data:image/webp;base64,..." }
 //
-// Generates the two-panel dithered memory image (model set by IMAGE_MODEL below).
+// Generates a 3x2 sheet of six dithered stop-motion frames (model set by IMAGE_MODEL below);
+// the page slices it into a looping flipbook.
 // Rate limited per IP and with a global daily cap, because every call costs money.
 // Fails closed: no Redis means no generation.
 

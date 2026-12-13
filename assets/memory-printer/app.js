@@ -1,6 +1,8 @@
+import { encodeGif } from "./gif.js";
+
 const defaultQuestions = [
   {
-    text: "Describe a fond memory. Where were you? Who were you with?",
+    text: "Describe a fond memory.\nWhere were you? Who were you with?",
     helper: "Name the place in your own way: a room, a street, a season, a kind of light."
   },
   {
@@ -32,12 +34,9 @@ const instructionKicker = document.querySelector("#instructionKicker");
 const instructionText = document.querySelector("#instructionText");
 const instructionHelper = document.querySelector("#instructionHelper");
 const einkPreview = document.querySelector("#einkPreview");
-const einkImage = document.querySelector("#einkImage");
+const einkCanvas = document.querySelector("#einkCanvas");
 const saveLink = document.querySelector("#saveLink");
 
-const memoryProgress = document.querySelector("#memoryProgress");
-const progressFill = document.querySelector("#progressFill");
-const progressLabel = document.querySelector("#progressLabel");
 const resetButton = document.querySelector("#resetButton");
 const interview = document.querySelector(".interview");
 const voiceInput = document.querySelector("#voiceInput");
@@ -143,7 +142,14 @@ function resetVoiceState() {
 function renderQuestion() {
   const question = questions[state.step];
   const isMulti = question.type === "multi";
-  questionText.textContent = question.text;
+  // Each "\n"-separated part is its own line, balanced on its own when it wraps.
+  // The space between lines keeps screen readers from running sentences together.
+  questionText.replaceChildren(...question.text.split("\n").flatMap((part, i) => {
+    const line = document.createElement("span");
+    line.className = "question-line";
+    line.textContent = part;
+    return i === 0 ? [line] : [document.createTextNode(" "), line];
+  }));
   feelingOptions.hidden = !isMulti;
   backButton.disabled = state.step === 0;
   nextButton.textContent = state.step === questions.length - 1 ? "make it →" : "next →";
@@ -192,45 +198,13 @@ function collectPayload() {
   };
 }
 
-const POETIC_LABELS = [
-  "gathering light...",
-  "finding the edges...",
-  "developing...",
-  "surfacing...",
-  "almost there...",
-  "one more moment...",
-];
-
-function startProgressBar(durationMs) {
-  memoryProgress.hidden = false;
-  progressFill.style.width = "0%";
-  progressLabel.textContent = POETIC_LABELS[0];
-
-  const start = Date.now();
-  const labelInterval = durationMs / POETIC_LABELS.length;
-  let labelIndex = 0;
-  let raf;
-
-  function tick() {
-    const elapsed = Date.now() - start;
-    const pct = Math.min(100, (elapsed / durationMs) * 100);
-    progressFill.style.width = pct + "%";
-
-    const newIndex = Math.min(POETIC_LABELS.length - 1, Math.floor(elapsed / labelInterval));
-    if (newIndex !== labelIndex) {
-      labelIndex = newIndex;
-      progressLabel.textContent = POETIC_LABELS[labelIndex];
-    }
-
-    if (elapsed < durationMs) {
-      raf = requestAnimationFrame(tick);
-    }
-  }
-  raf = requestAnimationFrame(tick);
-  return () => { cancelAnimationFrame(raf); memoryProgress.hidden = true; };
-}
+// Bumped on every new memory and on "begin again", so a reply that arrives for an
+// abandoned run is ignored instead of taking over the screen.
+let generationRun = 0;
+let activeLoader = null;
 
 async function generateMemory() {
+  const run = ++generationRun;
   interview.hidden = true;
   resultPanel.hidden = false;
   generationState.textContent = "Creating your memory";
@@ -238,9 +212,10 @@ async function generateMemory() {
   instructionText.innerHTML = "Creating<br>your memory...";
   instructionHelper.textContent = "";
   saveLink.hidden = true;
-  einkPreview.hidden = true;
-
-  const stopProgress = startProgressBar(35000);
+  stopFlipbook();
+  einkPreview.hidden = false;
+  activeLoader?.stop();
+  const loader = activeLoader = startDustLoader(memoryWords());
 
   try {
     const response = await fetch("/api/memory-printer/memories", {
@@ -250,30 +225,339 @@ async function generateMemory() {
     });
 
     const result = await response.json().catch(() => ({}));
+    if (run !== generationRun) return;
 
     if (!response.ok) {
       throw new Error(result?.detail || result?.error || "The memory could not be made yet.");
     }
 
-    stopProgress();
+    if (!result.imageUrl) throw new Error("We couldn't make your memory this time. Please try again.");
+    const frames = sliceFrames(await loadImage(result.imageUrl));
+    if (run !== generationRun) return;
+    flipFrames = frames;
+    await loader.handoff(frames[0]);
+    if (run !== generationRun) return;
+    activeLoader = null;
 
     generationState.textContent = "ready";
     instructionKicker.textContent = "your memory is ready";
     instructionText.innerHTML = "Here it is.";
     instructionHelper.textContent = "";
-    if (result.imageUrl) {
-      einkImage.src = result.imageUrl;
-      einkPreview.hidden = false;
-      saveLink.href = result.imageUrl;
-      saveLink.hidden = false;
-    }
+    playFlipbook();
+    saveLink.hidden = false;
   } catch (error) {
-    stopProgress();
+    if (run !== generationRun) return;
+    loader.stop();
+    activeLoader = null;
+    einkPreview.hidden = true;
     generationState.textContent = "Something went wrong";
     instructionKicker.textContent = "";
     instructionText.innerHTML = "";
     instructionHelper.textContent = error?.message || "We couldn't make your memory this time. You can try again or begin a new one.";
   }
+}
+
+// ---- Flipbook ----
+// The server returns one 3x2 sheet of six stop-motion frames. We cut it into
+// frames and play them forward then backward (1-6-1) at stop-motion speed.
+
+const GRID_COLS = 3;
+const GRID_ROWS = 2;
+const FRAME_SIZE = 512;
+const FRAME_MS = 300;            // ~3 frames a second; 10 steps = a 3 s loop
+const CELL_INSET = 0.025;        // trim each cell's edges in case the model drew gutters
+const PING_PONG = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+let flipFrames = [];
+let flipRaf = 0;
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("We couldn't open your memory. Please try again."));
+    img.src = src;
+  });
+}
+
+function sliceFrames(img) {
+  const cellW = img.naturalWidth / GRID_COLS;
+  const cellH = img.naturalHeight / GRID_ROWS;
+  const insetX = cellW * CELL_INSET;
+  const insetY = cellH * CELL_INSET;
+  const frames = [];
+  for (let row = 0; row < GRID_ROWS; row++) {
+    for (let col = 0; col < GRID_COLS; col++) {
+      const frame = document.createElement("canvas");
+      frame.width = frame.height = FRAME_SIZE;
+      const ctx = frame.getContext("2d");
+      // The model's WebP comes back slightly translucent everywhere. Flatten it onto
+      // paper white, or each frame would blend into the one drawn before it.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, FRAME_SIZE, FRAME_SIZE);
+      ctx.drawImage(
+        img,
+        col * cellW + insetX, row * cellH + insetY, cellW - 2 * insetX, cellH - 2 * insetY,
+        0, 0, FRAME_SIZE, FRAME_SIZE
+      );
+      frames.push(frame);
+    }
+  }
+  return frames;
+}
+
+function playFlipbook() {
+  cancelAnimationFrame(flipRaf);
+  einkCanvas.width = einkCanvas.height = FRAME_SIZE;
+  einkCanvas.setAttribute("aria-label", CANVAS_LABEL_READY);
+  const ctx = einkCanvas.getContext("2d");
+  const draw = (i) => ctx.drawImage(flipFrames[i], 0, 0);
+
+  draw(0);
+  if (reduceMotion.matches) return;
+
+  const start = performance.now();
+  let shown = 0;
+  const tick = (now) => {
+    flipRaf = requestAnimationFrame(tick);
+    // rAF timestamps can land slightly before `start`; clamp so the index never goes negative.
+    const elapsed = Math.max(0, now - start);
+    const step = PING_PONG[Math.floor(elapsed / FRAME_MS) % PING_PONG.length];
+    if (step !== shown) { draw(step); shown = step; }
+  };
+  flipRaf = requestAnimationFrame(tick);
+}
+
+function stopFlipbook() {
+  cancelAnimationFrame(flipRaf);
+  flipRaf = 0;
+  flipFrames = [];
+  einkCanvas.getContext("2d").clearRect(0, 0, einkCanvas.width, einkCanvas.height);
+  clearSaveLink();
+}
+
+// ---- Loading: words to dust ----
+// While the memory is made, the visitor's own words appear in the frame one at a
+// time, come apart into dither dots, and drift down as dust that slowly fades.
+// It all steps at the flipbook's stop-motion rate (FRAME_MS), and when the image
+// arrives the dust dissolves into its first frame, so the loop drops in on the beat.
+
+const DOT = 4;                          // canvas px per dot
+const GRID = FRAME_SIZE / DOT;          // 128 x 128 dots
+const INK = "#141414";
+const CANVAS_LABEL_READY = "Your memory, as a looping stop-motion animation in dithered black and white";
+const CANVAS_LABEL_LOADING = "Your words, dissolving while your memory is made";
+const STOP_WORDS = new Set(("the and was were with that this there then them they their our ours " +
+  "for from into onto over under about just very really some any all its it's i'm i've " +
+  "you your yours she her hers him his who what when where which while would could should " +
+  "had has have been being are not but out off one two too also only like felt feel").split(" "));
+const FALLBACK_WORDS = ["light", "a window", "someone", "warmth", "late afternoon", "a voice"];
+
+// Distinct, meaningful words from the visitor's answers, in the order they wrote them.
+function memoryWords() {
+  const text = collectPayload().answers.map((a) => a.answer).join(" ").toLowerCase();
+  const words = text.replace(/[^\p{L}\p{N}'\s-]/gu, " ").split(/\s+/)
+    .map((w) => w.replace(/^['-]+|['-]+$/g, ""))
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+  const unique = [...new Set(words)].slice(0, 14);
+  return unique.length >= 3 ? unique : [...unique, ...FALLBACK_WORDS].slice(0, 6);
+}
+
+// The word drawn in the pixel font, sampled onto the dot grid.
+function wordDots(word) {
+  const c = document.createElement("canvas");
+  c.width = c.height = FRAME_SIZE;
+  const ctx = c.getContext("2d");
+  let size = 112;
+  const setFont = () => { ctx.font = `${size}px GothicPixel, serif`; };
+  setFont();
+  while (ctx.measureText(word).width > FRAME_SIZE * 0.82 && size > 40) { size -= 8; setFont(); }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(word, FRAME_SIZE / 2, FRAME_SIZE * 0.42);
+  const { data } = ctx.getImageData(0, 0, FRAME_SIZE, FRAME_SIZE);
+  const dots = [];
+  // A dot is on if the letter covers enough of it; the pixel font's strokes are thin,
+  // so sampling only the dot's center would leave a faint dotted outline.
+  for (let gy = 0; gy < GRID; gy++) {
+    for (let gx = 0; gx < GRID; gx++) {
+      let ink = 0;
+      for (let y = gy * DOT; y < (gy + 1) * DOT; y++) {
+        for (let x = gx * DOT; x < (gx + 1) * DOT; x++) ink += data[(y * FRAME_SIZE + x) * 4 + 3];
+      }
+      if (ink > 255 * DOT * DOT * 0.2) dots.push({ x: gx, y: gy });
+    }
+  }
+  return dots;
+}
+
+const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+function startDustLoader(words) {
+  einkCanvas.width = einkCanvas.height = FRAME_SIZE;
+  einkCanvas.setAttribute("aria-label", CANVAS_LABEL_LOADING);
+  const ctx = einkCanvas.getContext("2d");
+  const dust = new Uint8Array(GRID * GRID);   // steps of life left per dot; 0 = empty
+  let particles = [];
+  let step = 0;
+  let wordIndex = 0;
+  let nextWordAt = 1;
+  let spawning = true;
+  let revealed = null;                        // Path2D of dots already showing the image
+  let frame = null;
+  let timer = 0;
+  let fontReady = false;
+  document.fonts.load("112px GothicPixel").finally(() => { fontReady = true; });
+
+  const settle = (x, y, life) => {
+    if (x < 0 || y < 0 || x >= GRID || y >= GRID) return;
+    dust[y * GRID + x] = Math.max(dust[y * GRID + x], life);
+  };
+
+  const spawnWord = () => {
+    const word = words[wordIndex++ % words.length];
+    for (const d of wordDots(word)) {
+      particles.push({
+        x: d.x, y: d.y,
+        showAt: step + rand(0, 2),            // letters assemble over a few beats
+        fallAt: step + rand(5, 8),            // hold, then come apart
+        landAt: 0,
+        vx: 0, vy: 0,
+      });
+    }
+  };
+
+  const tick = () => {
+    step++;
+    if (spawning && fontReady && step >= nextWordAt) { spawnWord(); nextWordAt = step + 10; }
+
+    // Dust fades; a little new dust keeps the frame breathing even between words.
+    for (let i = 0; i < dust.length; i++) if (dust[i]) dust[i]--;
+    const ambient = spawning ? Math.min(60, 10 + step * 2) : 0;
+    for (let i = 0; i < ambient; i++) settle(rand(0, GRID - 1), rand(0, GRID - 1), rand(3, 10));
+
+    // Letters come apart: each dot falls a few beats, then lands as dust.
+    particles = particles.filter((p) => {
+      if (step < p.fallAt) {
+        if (step >= p.showAt && Math.random() < 0.06) { p.x += rand(-1, 1); }   // stop-motion boil
+        return true;
+      }
+      if (!p.landAt) { p.landAt = step + rand(1, 4); p.vx = rand(-2, 2); p.vy = rand(1, 4); }
+      p.x += p.vx + rand(-1, 1);
+      p.y += p.vy;
+      if (step >= p.landAt) { settle(p.x, p.y, rand(8, 22)); return false; }
+      return true;
+    });
+
+    draw();
+  };
+
+  const draw = () => {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, FRAME_SIZE, FRAME_SIZE);
+    ctx.fillStyle = INK;
+    for (let i = 0; i < dust.length; i++) {
+      const life = dust[i];
+      if (!life || (life < 4 && Math.random() < 0.4)) continue;   // thinning as it fades
+      ctx.fillRect((i % GRID) * DOT, Math.floor(i / GRID) * DOT, DOT, DOT);
+    }
+    for (const p of particles) {
+      if (step >= p.showAt) ctx.fillRect(p.x * DOT, p.y * DOT, DOT, DOT);
+    }
+    if (revealed) {
+      ctx.save();
+      ctx.clip(revealed);
+      ctx.drawImage(frame, 0, 0);
+      ctx.restore();
+    }
+  };
+
+  if (reduceMotion.matches) {
+    // A still: the first word, quietly, with no movement.
+    document.fonts.load("112px GothicPixel").finally(() => {
+      for (const d of wordDots(words[0])) settle(d.x, d.y, 1);
+      draw();
+    });
+  } else {
+    draw();
+    timer = setInterval(tick, FRAME_MS);
+  }
+
+  return {
+    stop() {
+      clearInterval(timer);
+      ctx.clearRect(0, 0, FRAME_SIZE, FRAME_SIZE);
+      einkCanvas.setAttribute("aria-label", CANVAS_LABEL_READY);
+    },
+    // Dissolve into the first frame over five beats, dot by dot, then resolve.
+    handoff(firstFrame) {
+      clearInterval(timer);
+      frame = firstFrame;
+      if (reduceMotion.matches) return Promise.resolve();
+      spawning = false;
+      const order = Array.from({ length: GRID * GRID }, (_, i) => i);
+      for (let i = order.length - 1; i > 0; i--) { const j = rand(0, i); [order[i], order[j]] = [order[j], order[i]]; }
+      const BEATS = 5;
+      const perBeat = Math.ceil(order.length / BEATS);
+      revealed = new Path2D();
+      let beat = 0;
+      return new Promise((resolve) => {
+        timer = setInterval(() => {
+          for (const i of order.slice(beat * perBeat, (beat + 1) * perBeat)) {
+            revealed.rect((i % GRID) * DOT, Math.floor(i / GRID) * DOT, DOT, DOT);
+          }
+          beat++;
+          tick();
+          if (beat >= BEATS) { clearInterval(timer); resolve(); }
+        }, FRAME_MS);
+      });
+    },
+  };
+}
+
+// 16 grays keep the dither crisp and the file small.
+const GIF_PALETTE = Array.from({ length: 16 }, (_, i) => [i * 17, i * 17, i * 17]);
+
+function frameToIndices(frame) {
+  const { data } = frame.getContext("2d").getImageData(0, 0, FRAME_SIZE, FRAME_SIZE);
+  const indices = new Uint8Array(FRAME_SIZE * FRAME_SIZE);
+  for (let p = 0, i = 0; i < indices.length; i++, p += 4) {
+    const lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    indices[i] = Math.round(lum / 17);
+  }
+  return indices;
+}
+
+function flipbookGif() {
+  const unique = flipFrames.map(frameToIndices);
+  const bytes = encodeGif({
+    width: FRAME_SIZE,
+    height: FRAME_SIZE,
+    palette: GIF_PALETTE,
+    frames: PING_PONG.map((i) => unique[i]),
+    delayCs: Math.round(FRAME_MS / 10),
+  });
+  return new Blob([bytes], { type: "image/gif" });
+}
+
+saveLink.addEventListener("click", (event) => {
+  if (saveLink.getAttribute("href")) return; // already built; let the browser download it
+  event.preventDefault();
+  if (!flipFrames.length) return;
+  saveLink.textContent = "saving...";
+  // Let "saving..." paint before the encode blocks the main thread.
+  setTimeout(() => {
+    saveLink.href = URL.createObjectURL(flipbookGif());
+    saveLink.textContent = "keep it";
+    saveLink.click();
+  }, 30);
+});
+
+function clearSaveLink() {
+  const href = saveLink.getAttribute("href");
+  if (href) URL.revokeObjectURL(href);
+  saveLink.removeAttribute("href");
 }
 
 answerForm.addEventListener("submit", async (event) => {
@@ -337,14 +621,16 @@ backButton.addEventListener("click", () => {
 });
 
 resetButton.addEventListener("click", () => {
+  generationRun++;
+  activeLoader?.stop();
+  activeLoader = null;
   state.step = 0;
   state.answers = questions.map((question) => question.type === "multi" ? [] : "");
   questions = defaultQuestions.map(q => ({ ...q }));
   resultPanel.hidden = true;
   einkPreview.hidden = true;
-  einkImage.removeAttribute("src");
+  stopFlipbook();
   saveLink.hidden = true;
-  saveLink.removeAttribute("href");
   interview.hidden = false;
   renderQuestion();
 });
@@ -361,7 +647,7 @@ feelingOptions.addEventListener("change", () => {
 (function () {
   const blobs = [
     { color: '95,100%,74%', ox: 0.40, oy: 0.20, fx: 0.00028, fy: 0.00021, phase: 0.0, amp: 0.38 },
-    { color: '120,36%,43%', ox: 0.80, oy: 0.05, fx: 0.00019, fy: 0.00030, phase: 1.3, amp: 0.40 },
+    { color: '120,40%,62%', ox: 0.80, oy: 0.05, fx: 0.00019, fy: 0.00030, phase: 1.3, amp: 0.40 },
     { color: '193,100%,74%',ox: 0.05, oy: 0.50, fx: 0.00035, fy: 0.00017, phase: 2.6, amp: 0.36 },
     { color: '127,64%,71%', ox: 0.75, oy: 0.55, fx: 0.00024, fy: 0.00027, phase: 0.8, amp: 0.38 },
     { color: '130,0%,100%', ox: 0.05, oy: 0.90, fx: 0.00015, fy: 0.00023, phase: 4.1, amp: 0.42 },
@@ -370,7 +656,7 @@ feelingOptions.addEventListener("change", () => {
   ];
 
   let t = 0;
-  const SPEED = 0.8; // 1 = original drift speed; 0.8 = 20% slower
+  const SPEED = 0.4; // 1 = original drift speed; 0.4 = 60% slower
 
   function tick() {
     t += SPEED;
@@ -380,9 +666,11 @@ feelingOptions.addEventListener("change", () => {
       return `radial-gradient(at ${x}% ${y}%, hsla(${b.color},1) 0px, transparent 50%)`;
     });
     document.body.style.backgroundImage = stops.join(',');
-    requestAnimationFrame(tick);
+    // Reduced motion: paint the gradient once and hold it still.
+    if (!reduceMotion.matches) requestAnimationFrame(tick);
   }
   tick();
+  reduceMotion.addEventListener('change', () => { if (!reduceMotion.matches) tick(); });
 })();
 
 // Cursor sparkle effect
