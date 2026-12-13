@@ -359,49 +359,6 @@ button:disabled {
   background: #fff;
   border: 1px solid var(--line);
   image-rendering: pixelated;
-  animation: chip-reveal 2.5s steps(1, end) forwards;
-}
-
-@keyframes chip-reveal {
-  0%   { filter: brightness(0); }
-  18%  { filter: brightness(0.12) contrast(12); }
-  36%  { filter: brightness(0.28) contrast(7); }
-  54%  { filter: brightness(0.5)  contrast(4); }
-  72%  { filter: brightness(0.72) contrast(2.5); }
-  90%  { filter: brightness(0.9)  contrast(1.4); }
-  100% { filter: brightness(1)    contrast(1); }
-}
-
-.memory-progress {
-  width: 100%;
-  max-width: 400px;
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-}
-
-.progress-bar-track {
-  width: 100%;
-  height: 2px;
-  background: var(--line);
-  position: relative;
-  overflow: hidden;
-}
-
-.progress-bar-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 0%;
-  background: var(--ink);
-  transition: width 0.4s ease;
-}
-
-.progress-label {
-  margin: 0;
-  color: var(--muted);
-  font-size: 1.3rem;
-  letter-spacing: 0.04em;
-  min-height: 1.4em;
 }
 
 .instruction-helper {
