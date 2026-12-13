@@ -2,7 +2,7 @@ import { encodeGif } from "./gif.js";
 
 const defaultQuestions = [
   {
-    text: "Describe a fond memory. Where were you? Who were you with?",
+    text: "Describe a fond memory.\nWhere were you? Who were you with?",
     helper: "Name the place in your own way: a room, a street, a season, a kind of light."
   },
   {
@@ -145,7 +145,14 @@ function resetVoiceState() {
 function renderQuestion() {
   const question = questions[state.step];
   const isMulti = question.type === "multi";
-  questionText.textContent = question.text;
+  // Each "\n"-separated part is its own line, balanced on its own when it wraps.
+  // The space between lines keeps screen readers from running sentences together.
+  questionText.replaceChildren(...question.text.split("\n").flatMap((part, i) => {
+    const line = document.createElement("span");
+    line.className = "question-line";
+    line.textContent = part;
+    return i === 0 ? [line] : [document.createTextNode(" "), line];
+  }));
   feelingOptions.hidden = !isMulti;
   backButton.disabled = state.step === 0;
   nextButton.textContent = state.step === questions.length - 1 ? "make it →" : "next →";

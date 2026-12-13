@@ -129,6 +129,13 @@ h1 {
   font-weight: normal;
   letter-spacing: 0.02em;
   text-align: center;
+  white-space: pre-line; /* a "\n" in a question starts a new line */
+}
+
+/* app.js splits a question into lines; each wraps into even lines, no lone last word */
+.question-line {
+  display: block;
+  text-wrap: balance;
 }
 
 #helperText {
