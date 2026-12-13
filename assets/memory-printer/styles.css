@@ -8,12 +8,14 @@
 :root {
   --bg: hsl(130, 100%, 83%);
   --ink: #1a3014;
-  --muted: #4a7038;
-  --line: #90c880;
+  /* Contrast checked against every background blob color (app.js):
+     ink >= 6.8:1, muted >= 5.7:1, line >= 3:1 */
+  --muted: #243d1b;
+  --line: #3f6a30;
   --panel: rgba(180, 240, 180, 0.3);
   --button: #1a3014;
   --button-ink: hsl(130, 80%, 94%);
-  --accent: #3a6828;
+  --accent: #243d1b;
   --shadow: rgba(20, 50, 15, 0.15);
 }
 
@@ -55,7 +57,7 @@ body::after {
   background-size: 180px 180px;
   opacity: 0.45;
   pointer-events: none;
-  z-index: 2;
+  z-index: 0;
 }
 
 @keyframes aura-breathe {
@@ -103,7 +105,7 @@ button, textarea, input {
 
 .status {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 1.05rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
@@ -115,14 +117,14 @@ button, textarea, input {
 .kicker {
   margin: 0 0 14px;
   color: var(--accent);
-  font-size: 1rem;
+  font-size: 1.3rem;
   letter-spacing: 0.04em;
 }
 
 h1 {
   max-width: 640px;
   margin: 0 auto;
-  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-size: clamp(2.1rem, 5vw, 3.2rem);
   line-height: 1.2;
   font-weight: normal;
   letter-spacing: 0.02em;
@@ -133,7 +135,7 @@ h1 {
   max-width: 620px;
   margin: 24px 0 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 1.3rem;
   line-height: 1.6;
 }
 
@@ -161,7 +163,7 @@ h1 {
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.06);
   color: var(--ink);
-  font-size: 1rem;
+  font-size: 1.3rem;
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
 }
@@ -191,7 +193,7 @@ h1 {
   min-height: 60px;
   margin: 0;
   color: var(--ink);
-  font-size: 1.1rem;
+  font-size: 1.35rem;
   line-height: 1.5;
   font-style: italic;
 }
@@ -203,7 +205,7 @@ h1 {
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 1.32rem;
+  font-size: 1.35rem;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -219,7 +221,7 @@ textarea {
   padding: 18px;
   outline: none;
   line-height: 1.5;
-  font-size: 1.2rem;
+  font-size: 1.4rem;
 }
 
 textarea:focus {
@@ -243,7 +245,7 @@ textarea:focus {
   grid-column: 1 / -1;
   margin: 0 0 6px;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: 1.2rem;
 }
 
 .feeling-choice {
@@ -256,7 +258,7 @@ textarea:focus {
   color: var(--ink);
   padding: 0 12px;
   cursor: pointer;
-  font-size: 0.95rem;
+  font-size: 1.2rem;
 }
 
 .feeling-choice:has(input:checked) {
@@ -281,8 +283,8 @@ button {
   border-radius: 0;
   background: var(--button);
   color: var(--button-ink);
-  padding: 0 18px;
-  font-size: 1.2rem;
+  padding: 0 20px;
+  font-size: 1.4rem;
   cursor: pointer;
 }
 
@@ -390,7 +392,7 @@ button:disabled {
 .progress-label {
   margin: 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 1.3rem;
   letter-spacing: 0.04em;
   min-height: 1.4em;
 }
@@ -399,7 +401,7 @@ button:disabled {
   max-width: 620px;
   margin: 24px 0 0;
   color: var(--muted);
-  font-size: 1rem;
+  font-size: 1.3rem;
   line-height: 1.6;
 }
 
@@ -440,7 +442,7 @@ button:disabled {
   left: 16px;
   z-index: 3;
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: 1.3rem;
   text-decoration: none;
 }
 
@@ -455,11 +457,11 @@ button:disabled {
 }
 
 .about {
-  max-width: 480px;
+  max-width: 520px;
   margin: 0;
   color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.5;
+  font-size: 1.25rem;
+  line-height: 1.6;
 }
 
 .button-link {
@@ -467,10 +469,10 @@ button:disabled {
   align-items: center;
   justify-content: center;
   min-height: 46px;
-  padding: 0 18px;
+  padding: 0 20px;
   border: 1px solid var(--line);
   color: var(--ink);
-  font-size: 1.2rem;
+  font-size: 1.4rem;
   text-decoration: none;
 }
 

@@ -486,7 +486,7 @@ feelingOptions.addEventListener("change", () => {
 (function () {
   const blobs = [
     { color: '95,100%,74%', ox: 0.40, oy: 0.20, fx: 0.00028, fy: 0.00021, phase: 0.0, amp: 0.38 },
-    { color: '120,36%,43%', ox: 0.80, oy: 0.05, fx: 0.00019, fy: 0.00030, phase: 1.3, amp: 0.40 },
+    { color: '120,40%,62%', ox: 0.80, oy: 0.05, fx: 0.00019, fy: 0.00030, phase: 1.3, amp: 0.40 },
     { color: '193,100%,74%',ox: 0.05, oy: 0.50, fx: 0.00035, fy: 0.00017, phase: 2.6, amp: 0.36 },
     { color: '127,64%,71%', ox: 0.75, oy: 0.55, fx: 0.00024, fy: 0.00027, phase: 0.8, amp: 0.38 },
     { color: '130,0%,100%', ox: 0.05, oy: 0.90, fx: 0.00015, fy: 0.00023, phase: 4.1, amp: 0.42 },
@@ -495,7 +495,7 @@ feelingOptions.addEventListener("change", () => {
   ];
 
   let t = 0;
-  const SPEED = 0.8; // 1 = original drift speed; 0.8 = 20% slower
+  const SPEED = 0.4; // 1 = original drift speed; 0.4 = 60% slower
 
   function tick() {
     t += SPEED;
@@ -505,9 +505,11 @@ feelingOptions.addEventListener("change", () => {
       return `radial-gradient(at ${x}% ${y}%, hsla(${b.color},1) 0px, transparent 50%)`;
     });
     document.body.style.backgroundImage = stops.join(',');
-    requestAnimationFrame(tick);
+    // Reduced motion: paint the gradient once and hold it still.
+    if (!reduceMotion.matches) requestAnimationFrame(tick);
   }
   tick();
+  reduceMotion.addEventListener('change', () => { if (!reduceMotion.matches) tick(); });
 })();
 
 // Cursor sparkle effect
