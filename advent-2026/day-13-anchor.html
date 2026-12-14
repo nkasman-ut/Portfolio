@@ -135,7 +135,8 @@
 
 
     /* ---------- content ---------- */
-    main { padding-bottom: 38vh; }
+    /* top padding = scroll margin, so the first section sits where every section lands */
+    main { padding-top: calc(var(--head) + 8px); padding-bottom: 38vh; }
     section {
       min-height: 86vh;
       padding: 18vh 0 0;
@@ -160,6 +161,7 @@
       :root { --row: 32px; --rows: 3; --head: 48px; }
       .top { background: var(--bg); }
       .page { display: block; padding: var(--head) 20px 0; }
+      main { padding-top: 0; }
       .nav {
         top: var(--head);
         z-index: 2;
@@ -439,7 +441,34 @@
       links[i].click();
     });
 
-    addEventListener("resize", render);
+    // ---- line the slot up with the heading of the section it points to ----
+    // When a section lands, its heading sits at a fixed height in the window. Park the dial so the
+    // selected link's capitals are centred on the heading's capitals. Mobile docks the dial instead.
+    const measure = document.createElement("canvas").getContext("2d");
+    const stacked = matchMedia("(max-width: 767px)");
+    function capCentre(el) {
+      const text = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const box = range.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      measure.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const m = measure.measureText("H");
+      const baseline = box.top + m.fontBoundingBoxAscent;
+      return baseline - m.actualBoundingBoxAscent / 2;
+    }
+    function align() {
+      if (stacked.matches) { nav.style.top = ""; return; }
+      const sec = sections[0], h2 = sec.querySelector("h2");
+      const landed = parseFloat(getComputedStyle(sec).scrollMarginTop) || 0;
+      const headingY = landed + capCentre(h2) - sec.getBoundingClientRect().top;
+      const li = items[0], lr = li.getBoundingClientRect();
+      const linkOffset = capCentre(links[0]) - (lr.top + lr.height / 2);
+      nav.style.top = `${headingY - linkOffset - wheel.clientHeight / 2}px`;
+    }
+    addEventListener("resize", () => { align(); render(); });
+    document.fonts.ready.then(align);
+    align();
 
     // start on the section in the URL, or wherever the page is scrolled
     const fromHash = sections.findIndex((s) => "#" + s.id === location.hash);
