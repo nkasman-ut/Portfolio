@@ -46,6 +46,9 @@
       --media-h: clamp(300px, 34vw, 480px);
     }
 
+    /* Snow mode (assets/js/snow.js): the cream lifts to a warm near-white. */
+    .snow { --bg: #FAF9F6; }
+
     * { box-sizing: border-box; }
 
     html { scroll-behavior: smooth; }
@@ -57,6 +60,7 @@
       font-family: var(--font-body);
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
+      transition: background-color 400ms ease;
     }
 
     .page {
@@ -66,7 +70,52 @@
     }
 
     /* ---------- HERO ---------- */
-    .hero { padding-top: 58px; padding-bottom: 84px; }
+    .hero { position: relative; padding-top: 58px; padding-bottom: 84px; }
+
+    /* ---------- SNOW SWITCH ---------- */
+    /* A snowflake: struck through when off, whole when on.
+       Sits above .edge-fade (z 40), whose blur would otherwise smear it. */
+    .snow-toggle {
+      position: absolute;
+      top: 46px; right: calc(var(--gutter) - 10px);  /* icon, not its padding, meets the gutter */
+      z-index: 41;
+      display: none;                 /* needs JS, see .js below */
+      width: 44px; height: 44px; padding: 10px;
+      border: 0; background: none; cursor: pointer;
+      color: #857E75;
+      transition: color 200ms ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .js .snow-toggle { display: block; }
+    .snow .snow-toggle { color: var(--ink); }
+    .snow-toggle svg { display: block; width: 24px; height: 24px; overflow: visible; }
+    /* The slash and the gap it cuts in the flake draw on and off together. */
+    .snow-toggle__slash {
+      stroke-dasharray: 1; stroke-dashoffset: 0;
+      transition: stroke-dashoffset 250ms cubic-bezier(0.77, 0, 0.175, 1), opacity 0s;
+    }
+    /* Hidden once wiped, or its round cap would leave a dot behind. */
+    .snow .snow-toggle__slash {
+      stroke-dashoffset: 1; opacity: 0;
+      transition: stroke-dashoffset 250ms cubic-bezier(0.77, 0, 0.175, 1), opacity 0s 240ms;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .snow-toggle:hover { color: var(--ink); }
+    }
+    .snow-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; border-radius: 10px; }
+
+    /* The snow itself: behind everything, scrolling with the page. */
+    .snow-field {
+      position: absolute; top: 0; left: 0; z-index: -1;
+      pointer-events: none;
+      opacity: 0; visibility: hidden;
+      transition: opacity 400ms ease, visibility 0s 400ms;
+    }
+    .snow .snow-field { opacity: 1; visibility: visible; transition: opacity 400ms ease; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .snow-toggle__slash, .snow .snow-toggle__slash { transition: none; }
+    }
 
     .hero__title {
       font-family: var(--font-accent);
@@ -741,6 +790,7 @@
       /* Tablet / phone: tighter gap between the bio and the first project
          (was 84px + 88px = 172px, now 32px + 64px = 96px). */
       .hero { padding-bottom: 32px; }
+      .snow-toggle { top: 8px; }
       .project { padding-top: 64px; }
       /* Keep a right margin equal to the left gutter at the end of the scroll,
          instead of bleeding to the viewport edge. */
@@ -897,6 +947,9 @@
   <!-- Mark JS as available before paint, so project sections can start hidden
        for the fade-in without flashing for no-JS / slow-JS visitors. -->
   <script>document.documentElement.classList.add('js');</script>
+  <!-- Same for snow mode: restore it before paint so the cream doesn't flash.
+       /#snow (the Advent calendar's link) arrives with it already on. -->
+  <script>try { if (location.hash === '#snow' || localStorage.getItem('snow') === '1') document.documentElement.classList.add('snow'); } catch (e) {}</script>
   <script defer src="https://cdn.vercel-insights.com/v1/script.js"></script>
 </head>
 <body>
@@ -932,6 +985,16 @@
 
   <!-- ================= HERO ================= -->
   <header class="hero page" id="top">
+    <button class="snow-toggle" id="snowToggle" type="button" role="switch" aria-checked="false" aria-label="Snow" title="Snow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <mask id="snow-gap" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">
+          <path d="M-2-2h28v28h-28z" fill="#fff" stroke="none"/>
+          <path class="snow-toggle__slash" pathLength="1" d="M2.5 2.5L21.5 21.5" stroke="#000" stroke-width="4.2"/>
+        </mask>
+        <path mask="url(#snow-gap)" d="M12 21.2L12 2.8M9.9 20L12 17.9L14.1 20M4.03 16.6L19.97 7.4M4.02 14.18L6.89 14.95L6.12 17.82M4.03 7.4L19.97 16.6M6.12 6.18L6.89 9.05L4.02 9.82M14.1 4L12 6.1L9.9 4M19.98 9.82L17.11 9.05L17.88 6.18M17.88 17.82L17.11 14.95L19.98 14.18"/>
+        <path class="snow-toggle__slash" pathLength="1" d="M2.5 2.5L21.5 21.5"/>
+      </svg>
+    </button>
     <h1 class="hero__title" aria-label="I'm Nathalia"><span class="ch" style="--i:0">I</span><span class="ch" style="--i:1">'</span><span class="ch" style="--i:2">m</span><span class="space" aria-hidden="true"> </span><span class="ch" style="--i:3">N</span><span class="ch" style="--i:4">a</span><span class="ch" style="--i:5">t</span><span class="ch" style="--i:6">h</span><span class="ch" style="--i:7">a</span><span class="ch" style="--i:8">l</span><span class="ch" style="--i:9">i</span><span class="ch" style="--i:10">a</span></h1>
     <p class="hero__subtitle" aria-label="Product Designer with 6+ years of experience designing end-to-end"><span aria-hidden="true"><span class="w"><span class="ch" style="--i:0">P</span><span class="ch" style="--i:1">r</span><span class="ch" style="--i:2">o</span><span class="ch" style="--i:3">d</span><span class="ch" style="--i:4">u</span><span class="ch" style="--i:5">c</span><span class="ch" style="--i:6">t</span></span> <span class="w"><span class="ch" style="--i:7">D</span><span class="ch" style="--i:8">e</span><span class="ch" style="--i:9">s</span><span class="ch" style="--i:10">i</span><span class="ch" style="--i:11">g</span><span class="ch" style="--i:12">n</span><span class="ch" style="--i:13">e</span><span class="ch" style="--i:14">r</span></span> <span class="w"><span class="ch" style="--i:15">w</span><span class="ch" style="--i:16">i</span><span class="ch" style="--i:17">t</span><span class="ch" style="--i:18">h</span></span> <span class="w"><span class="ch" style="--i:19">6</span><span class="ch" style="--i:20">+</span></span> <span class="w"><span class="ch" style="--i:21">y</span><span class="ch" style="--i:22">e</span><span class="ch" style="--i:23">a</span><span class="ch" style="--i:24">r</span><span class="ch" style="--i:25">s</span></span> <span class="w"><span class="ch" style="--i:26">o</span><span class="ch" style="--i:27">f</span></span> <span class="w"><span class="ch" style="--i:28">e</span><span class="ch" style="--i:29">x</span><span class="ch" style="--i:30">p</span><span class="ch" style="--i:31">e</span><span class="ch" style="--i:32">r</span><span class="ch" style="--i:33">i</span><span class="ch" style="--i:34">e</span><span class="ch" style="--i:35">n</span><span class="ch" style="--i:36">c</span><span class="ch" style="--i:37">e</span></span> <span class="w"><span class="ch" style="--i:38">d</span><span class="ch" style="--i:39">e</span><span class="ch" style="--i:40">s</span><span class="ch" style="--i:41">i</span><span class="ch" style="--i:42">g</span><span class="ch" style="--i:43">n</span><span class="ch" style="--i:44">i</span><span class="ch" style="--i:45">n</span><span class="ch" style="--i:46">g</span></span> <span class="w"><span class="ch" style="--i:47">e</span><span class="ch" style="--i:48">n</span><span class="ch" style="--i:49">d</span><span class="ch" style="--i:50">-</span><span class="ch" style="--i:51">t</span><span class="ch" style="--i:52">o</span><span class="ch" style="--i:53">-</span><span class="ch" style="--i:54">e</span><span class="ch" style="--i:55">n</span><span class="ch" style="--i:56">d</span></span></span></p>
     <div class="hero__bio">
@@ -1962,5 +2025,6 @@ Texture images: Unsplash</p>
   </script>
 
 
+  <script src="/assets/js/snow.js"></script>
 </body>
 </html>
